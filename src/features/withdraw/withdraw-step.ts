@@ -1,0 +1,102 @@
+const passes = (simulate: () => Promise<unknown>) =>
+	simulate().then(
+		() => true,
+		() => false,
+	);
+
+/** The most the account can withdraw now, in asset units (D24). A full
+ *  `redeem` simulation first: when it passes, the whole position. Otherwise a
+ *  1 wei `withdraw` check (0 when it reverts), then a bisection with simulated
+ *  `withdraw` calls, as the main app does, `maxSimulations` calls in all. The
+ *  result is always an amount whose simulation passed. */
+export async function findMaxInstantWithdraw(args: {
+	/** The position's current value, in asset units. */
+	balance: bigint;
+	simulateRedeemAll: () => Promise<unknown>;
+	simulateWithdraw: (assets: bigint) => Promise<unknown>;
+	maxSimulations?: number;
+}): Promise<bigint> {
+	const { balance, simulateWithdraw, maxSimulations = 6 } = args;
+	if (balance === 0n) return 0n;
+	if (await passes(args.simulateRedeemAll)) return balance;
+	if (!(await passes(() => simulateWithdraw(1n)))) return 0n;
+
+	let low = 1n; // passed
+	let high = balance; // reverted (the full redeem did)
+	for (let count = 2; count < maxSimulations && high - low > 1n; count++) {
+		const mid = (low + high) / 2n;
+		if (await passes(() => simulateWithdraw(mid))) low = mid;
+		else high = mid;
+	}
+	return low;
+}
+
+export type WithdrawStep =
+	| { kind: "no-position" }
+	| { kind: "enter-amount" }
+	| { kind: "above-balance" }
+	| { kind: "checking" }
+	| { kind: "above-instant"; maxInstant: bigint }
+	/** `all` requests every share; `replaces` overwrites the open request. */
+	| { kind: "request"; all: boolean; replaces: boolean }
+	| { kind: "redeem" }
+	| { kind: "withdraw" };
+
+/** The one action the withdraw form offers, or why it offers none (U7, K16).
+ *  Instant always; an amount above the max instant becomes a scheduled
+ *  request when the vault has a WithdrawManager. The full position is a
+ *  `redeem` (or a request) of every share, so no dust is left. */
+export function getWithdrawStep(args: {
+	amount: bigint | undefined;
+	/** The position's current value, in asset units. */
+	value: bigint;
+	/** Undefined while the search runs. */
+	maxInstant: bigint | undefined;
+	hasWithdrawManager: boolean;
+	hasOpenRequest: boolean;
+}): WithdrawStep {
+	if (args.value === 0n) return { kind: "no-position" };
+	if (args.amount === undefined || args.amount === 0n)
+		return { kind: "enter-amount" };
+	if (args.amount > args.value) return { kind: "above-balance" };
+	if (args.maxInstant === undefined) return { kind: "checking" };
+	const all = args.amount === args.value;
+	if (args.amount > args.maxInstant)
+		return args.hasWithdrawManager
+			? { kind: "request", all, replaces: args.hasOpenRequest }
+			: { kind: "above-instant", maxInstant: args.maxInstant };
+	return all ? { kind: "redeem" } : { kind: "withdraw" };
+}
+
+/** An account has one request at a time; it is open while shares remain and
+ *  its window has not ended (WithdrawManager `requestInfo`). */
+export function hasOpenRequest(
+	info: { shares: bigint; endWithdrawWindowTimestamp: bigint },
+	nowSeconds: bigint,
+) {
+	return info.shares > 0n && info.endWithdrawWindowTimestamp > nowSeconds;
+}
+
+/** The fee (null when 0, so the row hides) and the payout, in asset units,
+ *  when the fee comes out of the amount: a scheduled request (the shares
+ *  kept are `shares − shares × fee`) and `redeem` of every share. `feeRate`
+ *  is 1e18 for 100%. */
+export function amountMinusFee(amount: bigint, feeRate: bigint) {
+	const fee = (amount * feeRate) / 10n ** 18n;
+	return { fee: fee > 0n ? fee : null, payout: amount - fee };
+}
+
+/** An instant `withdraw(amount)` pays exactly `amount` (D48). The fee is
+ *  extra shares burned: `previewWithdraw(amount)` (`grossShares`) minus
+ *  `convertToShares(amount)` (`netShares`), null when 0, so the row hides. */
+export function instantWithdrawSummary(args: {
+	amount: bigint;
+	grossShares: bigint;
+	netShares: bigint;
+}) {
+	const feeShares = args.grossShares - args.netShares;
+	return {
+		payout: args.amount,
+		feeShares: feeShares > 0n ? feeShares : null,
+	};
+}

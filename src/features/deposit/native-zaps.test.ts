@@ -1,0 +1,61 @@
+import { base, mainnet } from "viem/chains";
+import { describe, expect, it } from "vitest";
+import {
+	buildZapIn,
+	NATIVE_ZAPS,
+	type NativeZap,
+	pickNativeZaps,
+} from "./native-zaps";
+
+const WETH_MAINNET = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
+const STETH = "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84";
+const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const VAULT = "0x1111111111111111111111111111111111111111";
+const USER = "0x2222222222222222222222222222222222222222";
+
+describe("pickNativeZaps", () => {
+	it("example: a WETH vault on Ethereum offers the wrap zap", () => {
+		expect(pickNativeZaps(mainnet.id, WETH_MAINNET).map((z) => z.id)).toEqual([
+			"wrapEthToWeth",
+		]);
+	});
+
+	it("offers the stake zap for an stETH vault", () => {
+		expect(pickNativeZaps(mainnet.id, STETH).map((z) => z.id)).toEqual([
+			"stakeEthToSteth",
+		]);
+	});
+
+	it("offers nothing when no zap outputs the asset", () => {
+		expect(pickNativeZaps(base.id, USDC_BASE)).toEqual([]);
+	});
+
+	it("matches the address case-insensitively", () => {
+		expect(
+			pickNativeZaps(mainnet.id, WETH_MAINNET.toLowerCase() as `0x${string}`),
+		).toHaveLength(1);
+	});
+});
+
+describe("buildZapIn", () => {
+	const wrap = NATIVE_ZAPS[0] as NativeZap;
+	const stake = NATIVE_ZAPS[1] as NativeZap;
+	const args = {
+		chainId: mainnet.id,
+		vault: VAULT,
+		receiver: USER,
+		amount: 1_000_000n,
+	} as const;
+
+	it("wrap keeps the full amount as the minimum and sends it as value", () => {
+		const zapIn = buildZapIn({ ...args, zap: wrap, asset: WETH_MAINNET });
+		expect(zapIn.minAmountToDeposit).toBe(1_000_000n);
+		expect(zapIn.calls[0]?.nativeTokenAmount).toBe(1_000_000n);
+		expect(zapIn.calls[0]?.target).toBe(WETH_MAINNET);
+	});
+
+	it("stake allows 0.5% slippage", () => {
+		const zapIn = buildZapIn({ ...args, zap: stake, asset: STETH });
+		expect(zapIn.minAmountToDeposit).toBe(995_000n);
+	});
+});

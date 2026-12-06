@@ -1,0 +1,374 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, fn } from "storybook/test";
+import { base, mainnet } from "viem/chains";
+import { DepositView } from "./deposit";
+import {
+	DepositContext,
+	type DepositData,
+	type DepositForm,
+} from "./deposit-context";
+import { USDT_MAINNET } from "./deposit-step";
+
+const HASH =
+	"0xabc0000000000000000000000000000000000000000000000000000000000001";
+
+// 1000 USDC balance, 250 typed, nothing approved yet.
+const FORM: DepositForm = {
+	chainId: base.id,
+	asset: {
+		address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+		symbol: "USDC",
+		decimals: 6,
+	},
+	native: null,
+	balance: 1_000_000000n,
+	allowance: 0n,
+	maxDeposit: 50_000_000000n,
+	feeRate: 0n,
+	amountText: "250",
+	setAmountText: fn(),
+	amount: 250_000000n,
+	feeAssets: 0n,
+	wrongNetwork: false,
+	gate: null,
+	tx: { status: "idle" },
+	revoke: fn(),
+	approve: fn(),
+	deposit: fn(),
+};
+
+const ready = (form: Partial<DepositForm> = {}): DepositData => ({
+	status: "ready",
+	...FORM,
+	...form,
+});
+
+const meta = {
+	title: "Deposit",
+	component: DepositView,
+	args: { data: ready() },
+	render: (args) => (
+		<DepositContext value={args.data}>
+			<DepositView />
+		</DepositContext>
+	),
+} satisfies Meta<{ data: DepositData }>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const formOf = (data: DepositData) =>
+	data as Extract<DepositData, { status: "ready" }>;
+
+export const NoWallet: Story = {
+	args: { data: { status: "no-wallet" } },
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByText("Connect a wallet to deposit."),
+		).toBeVisible();
+		await expect(canvas.queryByLabelText(/Amount/)).toBeNull();
+	},
+};
+
+export const Loading: Story = {
+	args: { data: { status: "loading" } },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"Loading your balance",
+		);
+	},
+};
+
+export const ReadError: Story = {
+	args: { data: { status: "error", retry: fn() } },
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Retry" }));
+		await expect(
+			(args.data as Extract<DepositData, { status: "error" }>).retry,
+		).toHaveBeenCalled();
+	},
+};
+
+export const NoBalance: Story = {
+	args: { data: ready({ balance: 0n, amountText: "", amount: undefined }) },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("Balance: 0 USDC")).toBeVisible();
+		await expect(
+			canvas.getByText("You have no USDC to deposit."),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+	},
+};
+
+export const MaxFillsBalance: Story = {
+	args: { data: ready({ amountText: "", amount: undefined }) },
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Max" }));
+		await expect(formOf(args.data).setAmountText).toHaveBeenCalledWith("1000");
+	},
+};
+
+export const AboveBalance: Story = {
+	args: { data: ready({ amountText: "1500", amount: 1_500_000000n }) },
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByText("The amount is above your USDC balance."),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+	},
+};
+
+export const NeedsApproval: Story = {
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Approve USDC" }));
+		await expect(formOf(args.data).approve).toHaveBeenCalled();
+		await expect(formOf(args.data).deposit).not.toHaveBeenCalled();
+	},
+};
+
+export const NeedsRevoke: Story = {
+	args: {
+		data: ready({
+			chainId: mainnet.id,
+			asset: { address: USDT_MAINNET, symbol: "USDT", decimals: 6 },
+			allowance: 100_000000n,
+		}),
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(
+			canvas.getByText(/USDT needs its allowance set to 0/),
+		).toBeVisible();
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Reset USDT allowance" }),
+		);
+		await expect(formOf(args.data).revoke).toHaveBeenCalled();
+		await expect(formOf(args.data).approve).not.toHaveBeenCalled();
+	},
+};
+
+export const ReadyToDeposit: Story = {
+	args: { data: ready({ allowance: 250_000000n }) },
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(canvas.getByText("Net deposit")).toBeVisible();
+		await expect(canvas.getByText("250 USDC")).toBeVisible();
+		await expect(canvas.queryByText(/Onboarding contribution/)).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(formOf(args.data).deposit).toHaveBeenCalled();
+	},
+};
+
+/** The live flow in one story: approving raises the allowance (the scoped
+ *  refetch does this in the app), and the button turns into Deposit. */
+export const NotWhitelisted: Story = {
+	args: {
+		data: ready({ allowance: 250_000000n, gate: { kind: "not-whitelisted" } }),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("note")).toHaveTextContent(
+			"not on its whitelist",
+		);
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+		await expect(canvas.getByLabelText(/Amount/)).toHaveAccessibleDescription(
+			/not on its whitelist/,
+		);
+	},
+};
+
+export const ApproveThenDeposit: Story = {
+	render: (args) => {
+		const [allowance, setAllowance] = useState(0n);
+		const form = formOf(args.data);
+		return (
+			<DepositContext
+				value={{
+					...form,
+					allowance,
+					approve: () => {
+						form.approve();
+						setAllowance(form.amount ?? 0n);
+					},
+				}}
+			>
+				<DepositView />
+			</DepositContext>
+		);
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Approve USDC" }));
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(formOf(args.data).approve).toHaveBeenCalledTimes(1);
+		await expect(formOf(args.data).deposit).toHaveBeenCalledTimes(1);
+	},
+};
+
+export const FeeShown: Story = {
+	args: {
+		data: ready({
+			allowance: 250_000000n,
+			feeRate: 10n ** 15n, // 0.1%
+			feeAssets: 250000n,
+		}),
+	},
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByText("Onboarding contribution (0.1%)"),
+		).toBeVisible();
+		await expect(canvas.getByText("0.25 USDC")).toBeVisible();
+		await expect(canvas.getByText("249.75 USDC")).toBeVisible();
+	},
+};
+
+export const AboveCap: Story = {
+	args: { data: ready({ maxDeposit: 100_000000n }) },
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByText(
+				"The amount is above the vault's supply cap. You can deposit up to 100 USDC.",
+			),
+		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+	},
+};
+
+export const Pending: Story = {
+	args: {
+		data: ready({
+			allowance: 250_000000n,
+			tx: { status: "pending", step: "wallet" },
+		}),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"Confirm in your wallet…",
+		);
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+	},
+};
+
+export const Success: Story = {
+	args: {
+		data: ready({
+			allowance: 0n,
+			balance: 750_000000n,
+			tx: { status: "success", hash: HASH, safe: false },
+		}),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"Transaction confirmed.",
+		);
+	},
+};
+
+export const TransactionError: Story = {
+	args: {
+		data: ready({
+			allowance: 250_000000n,
+			tx: { status: "error", message: "Rejected in wallet" },
+		}),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("alert")).toHaveTextContent(
+			"Rejected in wallet",
+		);
+		await expect(canvas.getByRole("button", { name: "Deposit" })).toBeEnabled();
+	},
+};
+
+// 2 WETH vault asset, paying with 1.5 ETH. No allowance step for ETH.
+const WETH_FORM: Partial<DepositForm> = {
+	chainId: mainnet.id,
+	asset: {
+		address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+		symbol: "WETH",
+		decimals: 18,
+	},
+	balance: 2n * 10n ** 18n,
+	maxDeposit: 100n * 10n ** 18n,
+	amountText: "1",
+	amount: 10n ** 18n,
+	allowance: 10n ** 18n,
+};
+const NATIVE = { symbol: "ETH", selected: false, setSelected: fn() };
+const ETH_FORM: Partial<DepositForm> = {
+	...WETH_FORM,
+	asset: {
+		address: "0x0000000000000000000000000000000000000000",
+		symbol: "ETH",
+		decimals: 18,
+	},
+	native: { ...NATIVE, selected: true },
+};
+
+export const NativeZapOffered: Story = {
+	args: { data: ready({ ...WETH_FORM, native: NATIVE }) },
+	play: async ({ args, canvas, userEvent }) => {
+		const toggle = canvas.getByRole("checkbox", { name: "Pay with ETH" });
+		await expect(toggle).not.toBeChecked();
+		await userEvent.click(toggle);
+		await expect(formOf(args.data).native?.setSelected).toHaveBeenCalledWith(
+			true,
+		);
+	},
+};
+
+export const NativeZapNotOffered: Story = {
+	args: { data: ready(WETH_FORM) },
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByRole("checkbox")).toBeNull();
+	},
+};
+
+export const NativeZapSelected: Story = {
+	args: { data: ready(ETH_FORM) },
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(
+			canvas.getByRole("checkbox", { name: "Pay with ETH" }),
+		).toBeChecked();
+		await expect(canvas.getByText("Amount (ETH)")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(formOf(args.data).deposit).toHaveBeenCalled();
+	},
+};
+
+export const NativeZapPending: Story = {
+	args: {
+		data: ready({ ...ETH_FORM, tx: { status: "pending", step: "wallet" } }),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("status")).toHaveTextContent(
+			"Confirm in your wallet…",
+		);
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+	},
+};
+
+export const NativeZapError: Story = {
+	args: {
+		data: ready({
+			...ETH_FORM,
+			tx: { status: "error", message: "Rejected in wallet" },
+		}),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("alert")).toHaveTextContent(
+			"Rejected in wallet",
+		);
+	},
+};
