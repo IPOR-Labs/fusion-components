@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, getClaimState } from "./claim-state";
+import { getClaimState } from "./claim-state";
 
 // A request made at 1000 with a 100 s window: it ends at 1100, and the main
 // app's estimate opens the claim at 1050 (end − window / 2).
@@ -102,21 +102,5 @@ describe("getClaimState", () => {
 		expect(getClaimState({ ...BASE, ...RELEASED, pending: true })).toEqual({
 			kind: "pending",
 		});
-	});
-});
-
-describe("formatDuration", () => {
-	it("formats days, hours and minutes", () => {
-		expect(formatDuration(2n * 86_400n + 3n * 3_600n + 4n * 60n + 5n)).toBe(
-			"2d 3h 4m",
-		);
-	});
-
-	it("formats seconds under a minute", () => {
-		expect(formatDuration(45n)).toBe("45s");
-	});
-
-	it("never goes below 0", () => {
-		expect(formatDuration(-5n)).toBe("0s");
 	});
 });

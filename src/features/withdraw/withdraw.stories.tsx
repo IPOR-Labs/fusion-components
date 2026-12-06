@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
+import { base } from "viem/chains";
+import { VaultProvider } from "../vault-input/vault-context";
 import { WithdrawView } from "./withdraw";
 import {
 	WithdrawContext,
@@ -51,6 +53,18 @@ const meta = {
 	title: "Withdraw",
 	component: WithdrawView,
 	args: { data: ready() },
+	decorators: [
+		(Story) => (
+			<VaultProvider
+				vault={{
+					chainId: base.id,
+					address: "0x2222222222222222222222222222222222222222",
+				}}
+			>
+				<Story />
+			</VaultProvider>
+		),
+	],
 	render: (args) => (
 		<WithdrawContext value={args.data}>
 			<WithdrawView />
@@ -190,18 +204,6 @@ export const MaxBelowPosition: Story = {
 	},
 };
 
-export const AboveInstantLimit: Story = {
-	args: { data: ready({ maxInstant: 100_000000n }) },
-	play: async ({ canvas }) => {
-		await expect(
-			canvas.getByText("The vault can pay up to 100 USDC now."),
-		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Withdraw" }),
-		).toBeDisabled();
-	},
-};
-
 export const AboveBalance: Story = {
 	args: { data: ready({ amountText: "1500", amount: 1_500_000000n }) },
 	play: async ({ canvas }) => {
@@ -265,6 +267,27 @@ export const RedeemPaused: Story = {
 		).toBeDisabled();
 	},
 };
+
+const gatedBoth = (
+	reason: NonNullable<WithdrawForm["gates"]["withdraw"]>,
+	note: string,
+): Story => ({
+	args: {
+		data: ready({ gates: { withdraw: reason, redeem: reason, request: null } }),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("note")).toHaveTextContent(note);
+		await expect(
+			canvas.getByRole("button", { name: "Withdraw" }),
+		).toBeDisabled();
+	},
+});
+
+export const VaultClosed = gatedBoth({ kind: "closed" }, "The vault is closed");
+export const ExternalState = gatedBoth(
+	{ kind: "external-state", status: { kind: "not-deployed" } },
+	"off-chain balance market is not active yet",
+);
 
 export const Pending: Story = {
 	args: { data: ready({ tx: { status: "pending", step: "wallet" } }) },

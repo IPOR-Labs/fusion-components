@@ -159,6 +159,7 @@ export function useOverviewData(): OverviewData {
 			assetSymbol,
 			assetDecimals,
 			shareDecimals: decimals,
+			units: { assetDecimals, assetSymbol, shareDecimals: decimals },
 			feeManager: feeManager.data ?? null,
 			sharePrice,
 			totalSupply,

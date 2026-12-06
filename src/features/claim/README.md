@@ -15,5 +15,5 @@ The claim of a scheduled request (K14, D25): the request's state with the time l
   - The redemption lock does not apply to `redeemFromRequest`; the vault closed and pause gates do.
   - An expired request is not claimable; the user requests again from `withdraw`.
 - States (stories): no wallet, loading, read error, no WithdrawManager, no request, waiting for the window, waiting for release, claimable, partially claimable, expired, pending, vault closed (gate), claim reverted. On the wrong network the action button is `SwitchChainButton`.
-- Exports: `Claim` (live), `ClaimView` (reads `ClaimContext`), `useClaimData`, `getClaimState`, `formatDuration`.
-- Needs: `vault-input` (`useVault`), `overview` (`useOverviewData`), `position` (`usePositionData`), `gates` (`useGates`, `GateNotice`), `transactions`, `reads` (`useScopedRefetch`), `wallet` (`useWalletChain`, `SwitchChainButton`), `errors` (through `transactions`), `src/abi/plasma-vault.abi.ts`, `src/abi/withdraw-manager.abi.ts`, wagmi, viem.
+- Exports: `Claim` (live), `ClaimView` (reads `ClaimContext`), `useClaimData`, `getClaimState`.
+- Needs: `vault-input` (`useVault`), `overview` (`useOverviewData`, `units` for error messages), `position` (`usePositionData`), `gates` (`useGates`, `GateNotice`), `transactions`, `reads` (`useScopedRefetch`), `wallet` (`useWalletChain`, `SwitchChainButton`), `errors` (through `transactions`), `src/abi/plasma-vault.abi.ts`, `src/abi/withdraw-manager.abi.ts`, wagmi, viem.

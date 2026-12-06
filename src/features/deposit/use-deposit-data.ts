@@ -13,12 +13,12 @@ import { plasmaVaultAbi } from "../../abi/plasma-vault.abi";
 import { useGates } from "../gates/use-gates";
 import { useOverviewData } from "../overview/use-overview-data";
 import { useScopedRefetch } from "../reads/scoped-refetch";
+import { parseAmount } from "../transactions/parse-amount";
 import { useContractWrite } from "../transactions/use-contract-write";
 import { useVault } from "../vault-input/vault-context";
 import { useWalletChain } from "../wallet/use-wallet-chain";
 import { approveAbi } from "./approve.abi";
 import type { DepositData } from "./deposit-context";
-import { parseAmount } from "./deposit-step";
 import {
 	buildZapIn,
 	pickNativeZaps,
@@ -125,11 +125,7 @@ export function useDepositData(): DepositData {
 
 	const refetch = useScopedRefetch({ chainId, vault, account });
 	const { state: tx, write } = useContractWrite({
-		units: overview && {
-			assetDecimals: overview.assetDecimals,
-			assetSymbol: overview.assetSymbol,
-			shareDecimals: overview.shareDecimals,
-		},
+		units: overview?.units,
 		onConfirmed: refetch,
 	});
 

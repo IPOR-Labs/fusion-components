@@ -8,8 +8,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
 	plugins: [react(), tailwindcss()],
 	test: {
-		// The unit project is empty until the first pure logic module lands.
-		passWithNoTests: true,
 		projects: [
 			{
 				extends: true,

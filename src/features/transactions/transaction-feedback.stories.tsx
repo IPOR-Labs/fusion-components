@@ -8,12 +8,15 @@ import {
 	HttpRequestError,
 	UserRejectedRequestError,
 } from "viem";
+import { base } from "viem/chains";
 import { fusionErrorsAbi } from "../../abi/errors.abi";
 import { decodeTxError } from "../errors/decode-tx-error";
+import { VaultProvider } from "../vault-input/vault-context";
 import { TransactionFeedback } from "./transaction-feedback";
 
 const HASH =
 	"0xabc0000000000000000000000000000000000000000000000000000000000001";
+const ACCOUNT_VAULT = "0x2222222222222222222222222222222222222222";
 const UNITS = { assetDecimals: 6, assetSymbol: "USDC", shareDecimals: 8 };
 
 // Each error story runs a real viem error through the decoder.
@@ -31,9 +34,18 @@ function errorState(error: unknown) {
 	return { status: "error" as const, message: decodeTxError(error, UNITS) };
 }
 
+const VAULT = { chainId: base.id, address: ACCOUNT_VAULT } as const;
+
 const meta = {
 	title: "Transactions/Feedback",
 	component: TransactionFeedback,
+	decorators: [
+		(Story) => (
+			<VaultProvider vault={VAULT}>
+				<Story />
+			</VaultProvider>
+		),
+	],
 } satisfies Meta<typeof TransactionFeedback>;
 
 export default meta;
@@ -72,6 +84,13 @@ export const Confirmed: Story = {
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			`Transaction confirmed. ${HASH}`,
 		);
+		const link = canvas.getByRole("link");
+		await expect(link).toHaveAttribute(
+			"href",
+			`https://basescan.org/tx/${HASH}`,
+		);
+		await expect(link).toHaveAttribute("target", "_blank");
+		await expect(link).toHaveAttribute("rel", "noopener noreferrer");
 	},
 };
 
@@ -81,6 +100,7 @@ export const SubmittedToSafe: Story = {
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			"Submitted to your Safe.",
 		);
+		await expect(canvas.queryByRole("link")).toBeNull();
 	},
 };
 
@@ -304,6 +324,16 @@ export const UnknownError: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.getByRole("alert")).toHaveTextContent(
 			"Transaction would fail (error 0xdeadbeef).",
+		);
+	},
+};
+
+/** An error that is not a viem error: the generic message. */
+export const PlainError: Story = {
+	args: { state: errorState(new Error("boom")) },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("alert")).toHaveTextContent(
+			"Transaction failed. See the console for details.",
 		);
 	},
 };

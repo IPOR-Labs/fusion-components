@@ -89,7 +89,7 @@ export const ExternalStateStale: Story = {
 		},
 	},
 	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("note")).toHaveTextContent("older than 24 h");
+		await expect(canvas.getByRole("note")).toHaveTextContent("older than 1d");
 	},
 };
 

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { Address } from "viem";
+import type { ErrorUnits } from "../errors/decode-tx-error";
 
 export interface VaultOverview {
 	name: string;
@@ -7,6 +8,8 @@ export interface VaultOverview {
 	assetSymbol: string;
 	assetDecimals: number;
 	shareDecimals: number;
+	/** What error messages need to show amounts in tokens. */
+	units: ErrorUnits;
 	/** Null when the vault has no fee account. */
 	feeManager: Address | null;
 	/** Assets for one whole share, in asset units. */

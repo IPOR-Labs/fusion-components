@@ -60,11 +60,7 @@ export function useClaimData(): ClaimData {
 
 	const refetch = useScopedRefetch({ chainId, vault, account });
 	const { state: tx, write } = useContractWrite({
-		units: overview && {
-			assetDecimals: overview.assetDecimals,
-			assetSymbol: overview.assetSymbol,
-			shareDecimals: overview.shareDecimals,
-		},
+		units: overview?.units,
 		onConfirmed: refetch,
 	});
 

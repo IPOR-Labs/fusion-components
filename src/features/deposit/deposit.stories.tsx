@@ -55,6 +55,18 @@ const meta = {
 	title: "Deposit",
 	component: DepositView,
 	args: { data: ready() },
+	decorators: [
+		(Story) => (
+			<VaultProvider
+				vault={{
+					chainId: base.id,
+					address: "0x2222222222222222222222222222222222222222",
+				}}
+			>
+				<Story />
+			</VaultProvider>
+		),
+	],
 	render: (args) => (
 		<DepositContext value={args.data}>
 			<DepositView />
@@ -172,8 +184,6 @@ export const ReadyToDeposit: Story = {
 	},
 };
 
-/** The live flow in one story: approving raises the allowance (the scoped
- *  refetch does this in the app), and the button turns into Deposit. */
 export const NotWhitelisted: Story = {
 	args: {
 		data: ready({ allowance: 250_000000n, gate: { kind: "not-whitelisted" } }),
@@ -191,6 +201,36 @@ export const NotWhitelisted: Story = {
 	},
 };
 
+const gated = (gate: DepositForm["gate"], note: string): Story => ({
+	args: { data: ready({ allowance: 250_000000n, gate }) },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("note")).toHaveTextContent(note);
+		await expect(
+			canvas.getByRole("button", { name: "Deposit" }),
+		).toBeDisabled();
+	},
+});
+
+export const VaultClosed = gated({ kind: "closed" }, "The vault is closed");
+export const Paused = gated({ kind: "paused" }, "has paused this action");
+export const ExternalState = gated(
+	{ kind: "external-state", status: { kind: "not-deployed" } },
+	"off-chain balance market is not active yet",
+);
+
+/** The fee read has not returned: the Net deposit block stays hidden. */
+export const FeeLoading: Story = {
+	args: {
+		data: ready({ allowance: 250_000000n, feeAssets: undefined }),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.queryByText("Net deposit")).toBeNull();
+		await expect(canvas.getByRole("button", { name: "Deposit" })).toBeEnabled();
+	},
+};
+
+/** The live flow in one story: approving raises the allowance (the scoped
+ *  refetch does this in the app), and the button turns into Deposit. */
 export const ApproveThenDeposit: Story = {
 	render: (args) => {
 		const [allowance, setAllowance] = useState(0n);

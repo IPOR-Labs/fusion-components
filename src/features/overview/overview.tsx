@@ -13,7 +13,7 @@ export function Overview() {
 }
 
 // A fee rate is 1e18 for 100%, so 16 decimals give percent.
-const formatFee = (fee: bigint) => `${formatUnits(fee, 16)}%`;
+export const formatFee = (fee: bigint) => `${formatUnits(fee, 16)}%`;
 
 export function OverviewView() {
 	const data = useOverview();

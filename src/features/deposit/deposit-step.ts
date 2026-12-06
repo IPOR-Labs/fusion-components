@@ -1,4 +1,4 @@
-import { type Address, isAddressEqual, parseUnits } from "viem";
+import { type Address, isAddressEqual } from "viem";
 import { mainnet } from "viem/chains";
 
 export const USDT_MAINNET: Address =
@@ -50,14 +50,6 @@ export function getDepositStep(args: {
 	if (args.allowance < args.amount)
 		return needsRevoke(args) ? { kind: "revoke" } : { kind: "approve" };
 	return { kind: "deposit" };
-}
-
-/** Decimal text to token units; undefined when it is not a valid amount. */
-export function parseAmount(text: string, decimals: number) {
-	const match = /^(\d*)(?:\.(\d*))?$/.exec(text);
-	if (!match || text === "" || text === ".") return undefined;
-	if ((match[2] ?? "").length > decimals) return undefined;
-	return parseUnits(text, decimals);
 }
 
 /** The onboarding contribution (null when 0, so the row hides) and what the

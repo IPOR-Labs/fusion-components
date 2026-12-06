@@ -1,10 +1,10 @@
 import { useId } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
+import { formatDuration } from "../gates/gates";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import { ClaimContext, type ClaimForm, useClaim } from "./claim-context";
-import { formatDuration } from "./claim-state";
 import { useClaimData } from "./use-claim-data";
 
 /** The claim of a scheduled request, fed by live reads. Needs a
@@ -106,7 +106,7 @@ function ClaimFormView({ form }: { form: ClaimForm }) {
 						onClick={form.claim}
 						disabled={!canClaim || gate !== null}
 						aria-describedby={canClaim && gate ? gateId : undefined}
-						className="min-h-12 rounded-md bg-accent px-4 font-medium text-white disabled:opacity-50"
+						className="min-h-12 rounded-md bg-accent px-4 font-medium text-accent-text disabled:opacity-50"
 					>
 						{state.kind === "pending"
 							? "Claiming…"

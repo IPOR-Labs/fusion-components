@@ -14,5 +14,5 @@ Why an action on the vault would revert, before the user signs: vault closed, fu
   - `isTargetClosed(vault)` blocks every vault function. `requestShares` is on the WithdrawManager, a separate target with no vault pre-hooks, so `request` has no gate.
   - The lock is judged against the browser clock at render; `getAccountLockTime` ignores redemption-delay exemptions.
 - States (stories in `gates.stories.tsx`): open, not whitelisted, locked, closed, paused, External State paused, big change pending, stale, not deployed. The deposit view has a `NotWhitelisted` story.
-- Exports: `useGates`, `GateNotice`, `getGates`, `gateMessage`, `getExternalStateStatus`, `ACTION_SELECTORS`, `PUBLIC_ROLE`, `WHITELIST_ROLE`, the address tables.
+- Exports: `useGates`, `GateNotice`, `getGates`, `gateMessage`, `formatDuration`, `getExternalStateStatus`, `ACTION_SELECTORS`, `PUBLIC_ROLE`, `WHITELIST_ROLE`, the address tables.
 - Needs: `vault-input` (`useVault`), `src/abi/` (`access-manager`, `universal-reader-prehooks-info`, `external-state-executor`, `plasma-vault`), `src/wagmi-config.ts` (`SupportedChainId`), wagmi, viem, TanStack Query.

@@ -64,17 +64,3 @@ export function getClaimState(args: {
 		? { kind: "waiting-for-window", opensAt, endsAt: end }
 		: { kind: "waiting-for-release", endsAt: end };
 }
-
-/** "2d 3h 4m" down to minutes, or "45s" under a minute. */
-export function formatDuration(seconds: bigint) {
-	if (seconds < 60n) return `${seconds > 0n ? seconds : 0n}s`;
-	const parts = [
-		[seconds / 86_400n, "d"],
-		[(seconds % 86_400n) / 3_600n, "h"],
-		[(seconds % 3_600n) / 60n, "m"],
-	] as const;
-	return parts
-		.filter(([value]) => value > 0n)
-		.map(([value, unit]) => `${value}${unit}`)
-		.join(" ");
-}

@@ -187,6 +187,28 @@ export const VaultClosed: Story = {
 	},
 };
 
+export const Paused: Story = {
+	args: { data: ready({ gate: { kind: "paused" } }) },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("note")).toHaveTextContent(/paused/);
+		await expect(canvas.getByRole("button", { name: "Claim" })).toBeDisabled();
+	},
+};
+
+export const ExternalState: Story = {
+	args: {
+		data: ready({
+			gate: { kind: "external-state", status: { kind: "not-deployed" } },
+		}),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("note")).toHaveTextContent(
+			"off-chain balance market is not active yet",
+		);
+		await expect(canvas.getByRole("button", { name: "Claim" })).toBeDisabled();
+	},
+};
+
 /** `redeemFromRequest` reverted `WithdrawManagerInvalidSharesToRelease(shares)`
  *  (PlasmaVault.sol:237), decoded by the errors feature. */
 export const ClaimReverted: Story = {

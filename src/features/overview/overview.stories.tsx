@@ -13,6 +13,7 @@ const LOADED: VaultOverview = {
 	assetSymbol: "USDC",
 	assetDecimals: 6,
 	shareDecimals: 8,
+	units: { assetDecimals: 6, assetSymbol: "USDC", shareDecimals: 8 },
 	feeManager: "0x0000000000000000000000000000000000000fee",
 	sharePrice: 1_052_300n,
 	totalSupply: 712_000_000000_00n,

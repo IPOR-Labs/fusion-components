@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { getExternalStateStatus } from "./external-state";
 import {
 	ACTION_SELECTORS,
+	formatDuration,
 	type GateInputs,
+	gateMessage,
 	getGates,
 	PUBLIC_ROLE,
 	WHITELIST_ROLE,
@@ -224,5 +226,34 @@ describe("getExternalStateStatus", () => {
 				nowSeconds: NOW,
 			}),
 		).toEqual({ kind: "open" });
+	});
+});
+
+describe("stale-report message", () => {
+	it("shows a formatted duration, not a float, for 5000 s", () => {
+		const message = gateMessage(
+			{
+				kind: "external-state",
+				status: { kind: "stale", lastReportAt: 0n, stalenessMax: 5000n },
+			},
+			String,
+		);
+		expect(message).toContain("older than 1h 23m.");
+	});
+});
+
+describe("formatDuration", () => {
+	it("formats days, hours and minutes", () => {
+		expect(formatDuration(2n * 86_400n + 3n * 3_600n + 4n * 60n + 5n)).toBe(
+			"2d 3h 4m",
+		);
+	});
+
+	it("formats seconds under a minute", () => {
+		expect(formatDuration(45n)).toBe("45s");
+	});
+
+	it("never goes below 0", () => {
+		expect(formatDuration(-5n)).toBe("0s");
 	});
 });

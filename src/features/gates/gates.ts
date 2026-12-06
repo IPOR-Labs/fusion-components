@@ -110,10 +110,19 @@ export function getGates(inputs: GateInputs): Gates {
 	};
 }
 
-const formatDuration = (seconds: bigint) => {
-	const hours = Number(seconds) / 3600;
-	return hours >= 1 ? `${hours} h` : `${Number(seconds) / 60} min`;
-};
+/** "2d 3h 4m" down to minutes, or "45s" under a minute. */
+export function formatDuration(seconds: bigint) {
+	if (seconds < 60n) return `${seconds > 0n ? seconds : 0n}s`;
+	const parts = [
+		[seconds / 86_400n, "d"],
+		[(seconds % 86_400n) / 3_600n, "h"],
+		[(seconds % 3_600n) / 60n, "m"],
+	] as const;
+	return parts
+		.filter(([value]) => value > 0n)
+		.map(([value, unit]) => `${value}${unit}`)
+		.join(" ");
+}
 
 /** The reason as plain text. `formatTime` renders a unix-seconds timestamp. */
 export function gateMessage(

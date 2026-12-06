@@ -5,11 +5,11 @@ import { simulateContract } from "viem/actions";
 import { useAccount, usePublicClient, useReadContract } from "wagmi";
 import { plasmaVaultAbi } from "../../abi/plasma-vault.abi";
 import { withdrawManagerAbi } from "../../abi/withdraw-manager.abi";
-import { parseAmount } from "../deposit/deposit-step";
 import { useGates } from "../gates/use-gates";
 import { useOverviewData } from "../overview/use-overview-data";
 import { usePositionData } from "../position/use-position-data";
 import { useScopedRefetch } from "../reads/scoped-refetch";
+import { parseAmount } from "../transactions/parse-amount";
 import { useContractWrite } from "../transactions/use-contract-write";
 import { useVault } from "../vault-input/vault-context";
 import { useWalletChain } from "../wallet/use-wallet-chain";
@@ -132,11 +132,7 @@ export function useWithdrawData(): WithdrawData {
 
 	const refetch = useScopedRefetch({ chainId, vault, account });
 	const { state: tx, write } = useContractWrite({
-		units: overview && {
-			assetDecimals: overview.assetDecimals,
-			assetSymbol: overview.assetSymbol,
-			shareDecimals: overview.shareDecimals,
-		},
+		units: overview?.units,
 		onConfirmed: () => {
 			setAmountText("");
 			refetch();

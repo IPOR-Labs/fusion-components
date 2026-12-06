@@ -51,6 +51,15 @@ export const Connected: Story = {
 	},
 };
 
+export const Switching: StoryObj<typeof SwitchChainView> = {
+	render: () => <SwitchChainView chainName="Base" switching onSwitch={fn()} />,
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByRole("button", { name: "Switching…" }),
+		).toBeDisabled();
+	},
+};
+
 export const WrongNetwork: StoryObj<typeof SwitchChainView> = {
 	render: () => (
 		<SwitchChainView chainName="Base" switching={false} onSwitch={fn()} />

@@ -23,7 +23,7 @@ export function WalletView(props: WalletViewProps) {
 	if (props.status === "connected") {
 		return (
 			<div className="flex items-center gap-3 text-sm">
-				<span className="font-mono">{props.address}</span>
+				<span className="break-all font-mono">{props.address}</span>
 				<button
 					type="button"
 					className={buttonClass}

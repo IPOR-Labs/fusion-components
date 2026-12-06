@@ -13,6 +13,10 @@
 	--color-success: #16a34a;
 }
 
+:root {
+	color-scheme: light dark;
+}
+
 /* Dark values follow the system setting. */
 @media (prefers-color-scheme: dark) {
 	:root {

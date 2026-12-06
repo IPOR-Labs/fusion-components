@@ -5,7 +5,6 @@ import { Position } from "../position/position";
 import { parseVaultQuery } from "../vault-input/parse-vault-query";
 import { VaultProvider } from "../vault-input/vault-context";
 import { VaultInput } from "../vault-input/vault-input";
-import { SwitchChainButton } from "../wallet/switch-chain-button";
 import { Wallet } from "../wallet/wallet";
 import { Withdraw } from "../withdraw/withdraw";
 
@@ -22,7 +21,6 @@ export function AppShell() {
 				<VaultInput query={query} />
 				{query.status === "ok" && (
 					<VaultProvider vault={query}>
-						<SwitchChainButton />
 						<Overview />
 						<Position />
 						<Deposit />

@@ -1,6 +1,7 @@
 import { type FormEvent, useId } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
+import { formatFee } from "../overview/overview";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import { useWithdrawData } from "./use-withdraw-data";
@@ -51,9 +52,6 @@ export function WithdrawView() {
 		</section>
 	);
 }
-
-// A fee rate is 1e18 for 100%, so 16 decimals give percent.
-const formatFee = (fee: bigint) => `${formatUnits(fee, 16)}%`;
 
 function WithdrawFormView({ form }: { form: WithdrawForm }) {
 	const inputId = useId();
@@ -199,7 +197,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 				<button
 					type="submit"
 					disabled={gated || !enabled || pending}
-					className="min-h-12 rounded-md bg-accent px-4 font-medium text-white disabled:opacity-50"
+					className="min-h-12 rounded-md bg-accent px-4 font-medium text-accent-text disabled:opacity-50"
 				>
 					{buttonLabel(step)}
 				</button>
