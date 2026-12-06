@@ -177,6 +177,128 @@ export const ClaimNotReleased: Story = {
 	},
 };
 
+// One story per distinct message of ERROR_MESSAGES. The text asserted is the
+// part of the message that tells the cases apart.
+const ACCOUNT = "0x1111111111111111111111111111111111111111";
+
+function revertStory(
+	errorName: string,
+	args: readonly unknown[],
+	text: string,
+): Story {
+	return {
+		args: {
+			state: errorState(
+				reverted(
+					encodeErrorResult({
+						abi: fusionErrorsAbi,
+						errorName,
+						args,
+					} as Parameters<typeof encodeErrorResult>[0]),
+				),
+			),
+		},
+		play: async ({ canvas }) => {
+			await expect(canvas.getByRole("alert")).toHaveTextContent(text);
+		},
+	};
+}
+
+export const NotWhitelisted = revertStory(
+	"AccessManagedUnauthorized",
+	[ACCOUNT],
+	"it is not whitelisted, or the vault is closed",
+);
+export const Paused = revertStory(
+	"FunctionPaused",
+	["0x6e553f65"],
+	"This action is paused on the vault.",
+);
+export const SharePriceOutOfRange = revertStory(
+	"ExchangeRateOutOfRange",
+	[1n, 2n, 3n],
+	"The vault's share price is outside its allowed range.",
+);
+export const ExternalStateBlocked = revertStory(
+	"ExternalStatePreHookPaused",
+	[],
+	"The vault is blocked until its external balances are checked.",
+);
+export const MaxDeposit = revertStory(
+	"ERC4626ExceededMaxDeposit",
+	[ACCOUNT, 2_000000n, 1_500000n],
+	"The vault accepts at most 1.5 USDC now.",
+);
+export const MaxMint = revertStory(
+	"ERC4626ExceededMaxMint",
+	[ACCOUNT, 2n, 10n ** 8n],
+	"The vault accepts at most 1 shares now.",
+);
+export const MaxWithdraw = revertStory(
+	"ERC4626ExceededMaxWithdraw",
+	[ACCOUNT, 2_000000n, 250000n],
+	"You can withdraw at most 0.25 USDC now.",
+);
+export const MaxRedeem = revertStory(
+	"ERC4626ExceededMaxRedeem",
+	[ACCOUNT, 2n, 5n * 10n ** 7n],
+	"You can redeem at most 0.5 shares now.",
+);
+export const BalanceTooLow = revertStory(
+	"ERC20InsufficientBalance",
+	[ACCOUNT, 1n, 2n],
+	"Your balance is too low for this amount.",
+);
+export const ApprovalTooLow = revertStory(
+	"ERC20InsufficientAllowance",
+	[ACCOUNT, 1n, 2n],
+	"The approval is too low for this amount. Approve again.",
+);
+export const ZeroAmount = revertStory(
+	"NoSharesToRedeem",
+	[],
+	"Enter an amount above zero.",
+);
+export const RequestNotBacked = revertStory(
+	"WithdrawManagerRequestNotBacked",
+	[ACCOUNT, 10n ** 8n, 2n * 10n ** 8n],
+	"You hold 1 shares, fewer than you request.",
+);
+export const RequestCapExceeded = revertStory(
+	"WithdrawManagerRequestCapExceeded",
+	[ACCOUNT, 10n ** 8n, 2n * 10n ** 8n],
+	"You can claim at most 1 shares",
+);
+export const ReleasedRequestPending = revertStory(
+	"WithdrawManagerReleasedRequestPending",
+	[ACCOUNT, 1n],
+	"Your current request is released and in its claim window. Claim it before you request again.",
+);
+export const NoWithdrawManager = revertStory(
+	"WithdrawManagerNotSet",
+	[],
+	"Scheduled withdraws are not set up on this vault.",
+);
+export const AssetPriceZero = revertStory(
+	"AssetPriceIsZero",
+	[],
+	"The vault's asset price reads zero.",
+);
+export const InstantWithdrawHeld = revertStory(
+	"WithdrawManagerInvalidSharesToRelease",
+	[1n, 2n, 3n],
+	"The vault's free balance is held for released withdraw requests.",
+);
+
+/** A decoded error the table lacks: generic message with its name and selector. */
+export const DecodedErrorNotInTable: Story = {
+	...revertStory(
+		"UnsupportedFuse",
+		[],
+		"Transaction would fail (UnsupportedFuse, error 0x",
+	),
+};
+
 export const UnknownError: Story = {
 	args: { state: errorState(reverted("0xdeadbeef")) },
 	play: async ({ canvas }) => {

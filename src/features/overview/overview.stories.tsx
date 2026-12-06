@@ -74,7 +74,11 @@ export const NoWithdrawManager: Story = {
 		},
 	},
 	play: async ({ canvas }) => {
-		await expect(canvas.getAllByText("No WithdrawManager")).toHaveLength(2);
+		for (const label of ["Withdraw fee", "Request fee"]) {
+			await expect(
+				canvas.getByText(label).nextElementSibling,
+			).toHaveTextContent("No WithdrawManager");
+		}
 	},
 };
 

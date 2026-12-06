@@ -155,6 +155,27 @@ export const MaxRedeemsAll: Story = {
 	},
 };
 
+/** Max `redeem` keeps amount − fee, unlike the instant payout (D48). */
+export const MaxWithFee: Story = {
+	// 1000 USDC at a 0.5% fee: a 5 USDC fee and a 995 USDC payout.
+	args: {
+		data: ready({
+			amountText: "1000",
+			amount: 1_000_000000n,
+			feeRate: 5n * 10n ** 15n,
+		}),
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Withdraw all" }));
+		await expect(formOf(args.data).redeem).toHaveBeenCalled();
+		await expect(canvas.getByText("Withdraw fee (0.5%)")).toBeVisible();
+		await expect(canvas.getByText("5 USDC")).toBeVisible();
+		await expect(
+			canvas.getByText("You receive").nextElementSibling,
+		).toHaveTextContent("995 USDC");
+	},
+};
+
 /** The full redeem reverts: Max fills what the search found, as a withdraw. */
 export const MaxBelowPosition: Story = {
 	args: {

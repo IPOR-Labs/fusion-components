@@ -2,6 +2,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import { base, mainnet } from "viem/chains";
+import { connect, disconnect } from "wagmi/actions";
+import { mock } from "wagmi/connectors";
+import { config } from "../../wagmi-config";
+import { VaultProvider } from "../vault-input/vault-context";
 import { DepositView } from "./deposit";
 import {
 	DepositContext,
@@ -12,6 +16,9 @@ import { USDT_MAINNET } from "./deposit-step";
 
 const HASH =
 	"0xabc0000000000000000000000000000000000000000000000000000000000001";
+
+const WALLET = "0x00000000000000000000000000000000000000a1";
+const VAULT = "0x00000000000000000000000000000000000000b2";
 
 // 1000 USDC balance, 250 typed, nothing approved yet.
 const FORM: DepositForm = {
@@ -370,5 +377,29 @@ export const NativeZapError: Story = {
 		await expect(canvas.getByRole("alert")).toHaveTextContent(
 			"Rejected in wallet",
 		);
+	},
+};
+
+// A mock wallet on mainnet while the vault is on Base: the real
+// SwitchChainButton renders from wagmi state.
+export const WrongNetwork: Story = {
+	args: { data: ready({ wrongNetwork: true }) },
+	decorators: [
+		(Story) => (
+			<VaultProvider vault={{ chainId: base.id, address: VAULT }}>
+				<Story />
+			</VaultProvider>
+		),
+	],
+	beforeEach: () => () => disconnect(config),
+	play: async ({ canvas }) => {
+		await connect(config, {
+			connector: mock({ accounts: [WALLET] }),
+			chainId: mainnet.id,
+		});
+		await expect(
+			await canvas.findByRole("button", { name: "Switch to Base" }),
+		).toBeVisible();
+		await expect(canvas.queryByRole("button", { name: "Deposit" })).toBeNull();
 	},
 };

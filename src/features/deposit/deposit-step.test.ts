@@ -78,6 +78,28 @@ describe("getDepositStep", () => {
 		});
 	});
 
+	it("allows an amount equal to maxDeposit", () => {
+		expect(
+			getDepositStep({
+				...base,
+				amount: 100n,
+				maxDeposit: 100n,
+				allowance: 100n,
+			}).kind,
+		).toBe("deposit");
+	});
+
+	it("allows an amount equal to the balance", () => {
+		expect(
+			getDepositStep({
+				...base,
+				amount: 1_000n,
+				balance: 1_000n,
+				allowance: 1_000n,
+			}).kind,
+		).toBe("deposit");
+	});
+
 	it("approves when the allowance is short", () => {
 		expect(getDepositStep({ ...base, allowance: 99n }).kind).toBe("approve");
 	});

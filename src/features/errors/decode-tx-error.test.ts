@@ -4,7 +4,10 @@ import {
 	encodeErrorResult,
 	type Hex,
 	HttpRequestError,
+	RpcRequestError,
+	TimeoutError,
 	UserRejectedRequestError,
+	WebSocketRequestError,
 } from "viem";
 import { describe, expect, it } from "vitest";
 import { fusionErrorsAbi } from "../../abi/errors.abi";
@@ -197,13 +200,31 @@ describe("decodeTxError", () => {
 		expect(decodeTxError(error)).toBe("Rejected in wallet");
 	});
 
-	it("reads an RPC failure as a network problem", () => {
-		const error = new BaseError("Request failed.", {
-			cause: new HttpRequestError({ url: "https://rpc.example", status: 503 }),
-		});
+	it.each([
+		[
+			"HttpRequestError",
+			new HttpRequestError({ url: "https://rpc.example", status: 503 }),
+		],
+		[
+			"RpcRequestError",
+			new RpcRequestError({
+				body: {},
+				error: { code: -32000, message: "boom" },
+				url: "https://rpc.example",
+			}),
+		],
+		[
+			"TimeoutError",
+			new TimeoutError({ body: {}, url: "https://rpc.example" }),
+		],
+		[
+			"WebSocketRequestError",
+			new WebSocketRequestError({ url: "wss://rpc.example" }),
+		],
+	])("reads %s as a network problem", (_name, cause) => {
+		const error = new BaseError("Request failed.", { cause });
 		expect(decodeTxError(error)).toBe("Network problem, retry");
 	});
-
 	it("names a decoded error the table lacks, with its selector", () => {
 		expect(decodeTxError(revertWith("UnsupportedFuse"))).toMatch(
 			/^Transaction would fail \(UnsupportedFuse, error 0x[0-9a-f]{8}\)\.$/,

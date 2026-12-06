@@ -34,13 +34,29 @@ describe("findMaxInstantWithdraw", () => {
 			simulateRedeemAll: fail,
 			simulateWithdraw,
 		});
-		// 6 simulations in all: the redeem, the 1 wei check and 4 search steps.
-		expect(simulateWithdraw).toHaveBeenCalledTimes(5);
 		expect(simulateWithdraw).toHaveBeenNthCalledWith(1, 1n);
 		expect(max).toBeGreaterThan(0n);
 		expect(max).toBeLessThanOrEqual(liquidity);
 		// The answer is always an amount that passed.
 		await expect(simulateWithdraw(max)).resolves.toBeUndefined();
+	});
+
+	it("never runs more simulations than maxSimulations, redeem included", async () => {
+		const maxSimulations = 4;
+		const simulateRedeemAll = vi.fn(fail);
+		const simulateWithdraw = vi.fn((assets: bigint) =>
+			assets <= 600n ? Promise.resolve() : fail(),
+		);
+		await findMaxInstantWithdraw({
+			balance: 1_000_000n,
+			simulateRedeemAll,
+			simulateWithdraw,
+			maxSimulations,
+		});
+		const total =
+			simulateRedeemAll.mock.calls.length + simulateWithdraw.mock.calls.length;
+		expect(total).toBeGreaterThan(0);
+		expect(total).toBeLessThanOrEqual(maxSimulations);
 	});
 
 	it("returns 0 when there is no liquidity", async () => {
@@ -116,6 +132,12 @@ describe("getWithdrawStep", () => {
 			);
 		});
 
+		it("withdraws an amount equal to the max instant, not a request", () => {
+			expect(getWithdrawStep({ ...scheduled, amount: 500n }).kind).toBe(
+				"withdraw",
+			);
+		});
+
 		it("routes an amount above the max instant to a request", () => {
 			expect(getWithdrawStep({ ...scheduled, amount: 600n })).toEqual({
 				kind: "request",
@@ -158,6 +180,12 @@ describe("getWithdrawStep", () => {
 
 	it("withdraws a part", () => {
 		expect(getWithdrawStep(base).kind).toBe("withdraw");
+	});
+
+	it("withdraws an amount equal to the max instant, not a request", () => {
+		expect(
+			getWithdrawStep({ ...base, amount: 100n, maxInstant: 100n }).kind,
+		).toBe("withdraw");
 	});
 });
 
