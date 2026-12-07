@@ -36,9 +36,10 @@ export function useWithdrawData(): WithdrawData {
 		overviewData.status === "ready" ? overviewData.overview : undefined;
 	const position =
 		positionData.status === "ready" ? positionData.position : undefined;
-	const amount = overview
+	const parsed = overview
 		? parseAmount(amountText, overview.assetDecimals)
 		: undefined;
+	const amount = parsed === "invalid" ? undefined : parsed;
 
 	// The key names the chain, vault and account, so the scoped refetch after
 	// a withdraw reruns the search. Shares go in as text: query keys are JSON.
@@ -194,6 +195,7 @@ export function useWithdrawData(): WithdrawData {
 		amountText,
 		setAmountText,
 		amount,
+		amountInvalid: parsed === "invalid",
 		wrongNetwork,
 		gates: {
 			withdraw: gatesData.gates.withdraw,

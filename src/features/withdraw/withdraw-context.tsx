@@ -28,6 +28,8 @@ export interface WithdrawForm {
 	setAmountText: (text: string) => void;
 	/** `amountText` in asset units; undefined when empty or invalid. */
 	amount: bigint | undefined;
+	/** `amountText` is not an amount or has more decimals than the asset. */
+	amountInvalid: boolean;
 	wrongNetwork: boolean;
 	/** Why `withdraw`, `redeem` or `requestShares` would revert; null when
 	 *  open. */

@@ -46,6 +46,22 @@ export const RPC_ENV_KEYS = {
 	[robinhood.id]: "VITE_RPC_URL_ROBINHOOD",
 } as const satisfies Record<SupportedChainId, string>;
 
+// Literal names only: passing the whole env object makes Vite inline every
+// exposed variable, STORYBOOK_TEST_PRIVATE_KEY included in Storybook.
+export const RPC_ENV = {
+	VITE_RPC_URL_ETHEREUM_MAINNET: import.meta.env.VITE_RPC_URL_ETHEREUM_MAINNET,
+	VITE_RPC_URL_ARBITRUM_MAINNET: import.meta.env.VITE_RPC_URL_ARBITRUM_MAINNET,
+	VITE_RPC_URL_BASE_MAINNET: import.meta.env.VITE_RPC_URL_BASE_MAINNET,
+	VITE_RPC_URL_UNICHAIN: import.meta.env.VITE_RPC_URL_UNICHAIN,
+	VITE_RPC_URL_INK: import.meta.env.VITE_RPC_URL_INK,
+	VITE_RPC_URL_PLASMA: import.meta.env.VITE_RPC_URL_PLASMA,
+	VITE_RPC_URL_AVALANCHE: import.meta.env.VITE_RPC_URL_AVALANCHE,
+	VITE_RPC_URL_KATANA: import.meta.env.VITE_RPC_URL_KATANA,
+	VITE_RPC_URL_MONAD: import.meta.env.VITE_RPC_URL_MONAD,
+	VITE_RPC_URL_HYPEREVM: import.meta.env.VITE_RPC_URL_HYPEREVM,
+	VITE_RPC_URL_ROBINHOOD: import.meta.env.VITE_RPC_URL_ROBINHOOD,
+} satisfies Record<(typeof RPC_ENV_KEYS)[SupportedChainId], string | undefined>;
+
 /** Each chain's RPC URL from `.env`. An empty value is undefined, and viem's
  *  `http()` then uses the chain's public RPC. */
 export function rpcUrls(env: Record<string, string | undefined>) {
@@ -57,7 +73,7 @@ export function rpcUrls(env: Record<string, string | undefined>) {
 	) as Record<SupportedChainId, string | undefined>;
 }
 
-const urls = rpcUrls(import.meta.env);
+const urls = rpcUrls(RPC_ENV);
 
 export const config = createConfig({
 	chains: SUPPORTED_CHAINS,

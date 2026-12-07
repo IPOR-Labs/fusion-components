@@ -39,6 +39,20 @@ describe("runTransaction", () => {
 		expect(s.onStep.mock.calls.flat()).toEqual(["simulate", "wallet"]);
 	});
 
+	it("runs onConfirmed after a confirmed receipt", async () => {
+		const s = steps();
+		const onConfirmed = vi.fn();
+		await runTransaction({ ...s, isSafe: false, onConfirmed });
+		expect(onConfirmed).toHaveBeenCalledOnce();
+	});
+
+	it("does not run onConfirmed for a Safe submission", async () => {
+		const s = steps();
+		const onConfirmed = vi.fn();
+		await runTransaction({ ...s, isSafe: true, onConfirmed });
+		expect(onConfirmed).not.toHaveBeenCalled();
+	});
+
 	it("passes on a failed receipt wait", async () => {
 		const s = steps();
 		s.waitForReceipt.mockRejectedValueOnce(new Error("unknown reason"));

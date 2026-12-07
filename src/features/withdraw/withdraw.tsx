@@ -1,8 +1,9 @@
-import { type FormEvent, useId } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
 import { formatDuration } from "../gates/gates";
 import { formatAmount, formatFee } from "../overview/overview";
+import { invalidAmountText } from "../transactions/parse-amount";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import { useWithdrawData } from "./use-withdraw-data";
@@ -14,6 +15,7 @@ import {
 import {
 	amountMinusFee,
 	getWithdrawStep,
+	instantWithdrawCap,
 	type WithdrawStep,
 } from "./withdraw-step";
 
@@ -57,26 +59,31 @@ export function WithdrawView() {
 function WithdrawFormView({ form }: { form: WithdrawForm }) {
 	const inputId = useId();
 	const reasonId = useId();
+	const [requestChosen, setRequestChosen] = useState(false);
 	const { asset } = form;
 	const amount = (value: bigint) =>
 		`${formatAmount(value, asset.decimals)} ${asset.symbol}`;
 
+	// The full position runs as `redeem`, any other amount as `withdraw`.
+	const instantGate =
+		form.amount === form.value ? form.gates.redeem : form.gates.withdraw;
 	const step = getWithdrawStep({
 		amount: form.amount,
 		value: form.value,
 		maxInstant: form.maxInstant,
 		hasWithdrawManager: form.hasWithdrawManager,
 		hasOpenRequest: form.openRequest !== null,
+		instantGated: instantGate !== null,
+		requestChosen,
+		feeRate: form.feeRate,
 	});
 	const requesting = step.kind === "request";
 	const pending = form.tx.status === "pending";
-	const gate = requesting
-		? form.gates.request
-		: step.kind === "redeem"
-			? form.gates.redeem
-			: form.gates.withdraw;
+	const gate = requesting ? form.gates.request : instantGate;
 	const gated = gate !== null;
-	const reason = reasonText(step, amount, form.withdrawWindow);
+	const reason = form.amountInvalid
+		? invalidAmountText(asset.decimals)
+		: reasonText(step, amount, form.withdrawWindow);
 	const feeRate = requesting ? form.requestFeeRate : form.feeRate;
 	// A request and `redeem` take the fee out of the amount; an instant
 	// `withdraw` pays the amount and burns the fee as extra shares (D48).
@@ -99,7 +106,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 
 	const onSubmit = (event: FormEvent) => {
 		event.preventDefault();
-		if (gated) return;
+		if (gated || form.wrongNetwork) return;
 		if (step.kind === "redeem") form.redeem();
 		else if (step.kind === "withdraw") form.withdraw();
 		else if (requesting && form.request) form.request();
@@ -143,7 +150,9 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 					Available instantly:{" "}
 					{form.maxInstant === undefined
 						? "checking…"
-						: amount(form.maxInstant)}
+						: amount(
+								instantWithdrawCap(form.maxInstant, form.value, form.feeRate),
+							)}
 				</p>
 				{form.openRequest !== null && (
 					<p className="text-sm text-text-muted">
@@ -198,6 +207,18 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 					className="min-h-12 rounded-md bg-accent px-4 font-medium text-accent-text disabled:opacity-50"
 				>
 					{buttonLabel(step)}
+				</button>
+			)}
+
+			{/* The request is not gated (only withdraw and redeem check the lock),
+			    so it stays available, but only as an explicit choice. */}
+			{step.kind === "instant-gated" && (
+				<button
+					type="button"
+					onClick={() => setRequestChosen(true)}
+					className="min-h-12 rounded-md border border-border px-4 font-medium"
+				>
+					Request withdrawal instead
 				</button>
 			)}
 

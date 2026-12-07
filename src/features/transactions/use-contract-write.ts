@@ -28,7 +28,8 @@ export type TransactionState =
 
 /** Runs a contract write through simulate, write and the receipt wait (none
  *  for a Safe) and returns its state for `TransactionFeedback`. `onConfirmed`
- *  runs after success: pass `useScopedRefetch`'s function there. */
+ *  runs after a confirmed receipt, never for a Safe proposal: pass
+ *  `useScopedRefetch`'s function there. */
 export function useContractWrite(options?: {
 	units?: ErrorUnits;
 	onConfirmed?: () => void;
@@ -54,9 +55,9 @@ export function useContractWrite(options?: {
 					waitForTransactionReceipt(config, { hash, chainId: call.chainId }),
 				isSafe: connector?.id === "safe",
 				onStep: (step) => setState({ status: "pending", step }),
+				onConfirmed: options?.onConfirmed,
 			});
 			setState({ status: "success", ...result });
-			options?.onConfirmed?.();
 		} catch (error) {
 			console.error(error);
 			setState({

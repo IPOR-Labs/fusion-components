@@ -50,12 +50,13 @@ export function useDepositData(): DepositData {
 			? { symbol: nativeCurrency.symbol, decimals: nativeCurrency.decimals }
 			: undefined;
 	const useNative = payNative && native !== undefined;
-	const amount = overview
+	const parsed = overview
 		? parseAmount(
 				amountText,
 				useNative ? native.decimals : overview.assetDecimals,
 			)
 		: undefined;
+	const amount = parsed === "invalid" ? undefined : parsed;
 	const user = account ?? zeroAddress;
 
 	const accountReads = useReadContracts({
@@ -213,6 +214,7 @@ export function useDepositData(): DepositData {
 		amountText,
 		setAmountText,
 		amount,
+		amountInvalid: parsed === "invalid",
 		feeAssets: hasFee ? feeAssets.data : 0n,
 		wrongNetwork,
 		gate: gatesData.gates.deposit,

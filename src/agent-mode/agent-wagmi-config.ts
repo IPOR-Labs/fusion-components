@@ -30,6 +30,7 @@ import {
 	watchConnection,
 } from "wagmi/actions";
 import {
+	RPC_ENV,
 	rpcUrls,
 	SUPPORTED_CHAINS,
 	type SupportedChainId,
@@ -124,7 +125,7 @@ function recordRunSpend(value: bigint) {
 const txs: AgentTx[] = [];
 let balance = 0n;
 
-const urls = rpcUrls(import.meta.env);
+const urls = rpcUrls(RPC_ENV);
 const transports = Object.fromEntries(
 	SUPPORTED_CHAINS.map((chain) => [chain.id, http(urls[chain.id])]),
 ) as Record<SupportedChainId, ReturnType<typeof http>>;

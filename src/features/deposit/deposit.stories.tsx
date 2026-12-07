@@ -37,6 +37,7 @@ const FORM: DepositForm = {
 	amountText: "250",
 	setAmountText: fn(),
 	amount: 250_000000n,
+	amountInvalid: false,
 	feeAssets: 0n,
 	wrongNetwork: false,
 	gate: null,
@@ -131,6 +132,23 @@ export const EnterAmount: Story = {
 		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 		await expect(formOf(args.data).approve).not.toHaveBeenCalled();
 		await expect(formOf(args.data).deposit).not.toHaveBeenCalled();
+	},
+};
+
+export const InvalidAmount: Story = {
+	args: {
+		data: ready({
+			amountText: "1.1234567",
+			amount: undefined,
+			amountInvalid: true,
+		}),
+	},
+	play: async ({ canvas }) => {
+		await expect(
+			canvas.getByText(
+				"Invalid amount: use digits with one decimal point or comma, up to 6 decimals.",
+			),
+		).toBeVisible();
 	},
 };
 
@@ -457,7 +475,7 @@ export const WrongNetwork: Story = {
 		),
 	],
 	beforeEach: () => () => disconnect(config),
-	play: async ({ canvas }) => {
+	play: async ({ args, canvas, userEvent }) => {
 		await connect(config, {
 			connector: mock({ accounts: [WALLET] }),
 			chainId: mainnet.id,
@@ -466,5 +484,8 @@ export const WrongNetwork: Story = {
 			await canvas.findByRole("button", { name: "Switch to Base" }),
 		).toBeVisible();
 		await expect(canvas.queryByRole("button", { name: "Deposit" })).toBeNull();
+		// Enter in the amount field still submits the form: it must send nothing.
+		await userEvent.type(canvas.getByLabelText(/Amount/), "{Enter}");
+		await expect(formOf(args.data).approve).not.toHaveBeenCalled();
 	},
 };

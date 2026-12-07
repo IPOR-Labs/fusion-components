@@ -2,6 +2,7 @@ import { type FormEvent, useId } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
 import { formatAmount, formatFee } from "../overview/overview";
+import { invalidAmountText } from "../transactions/parse-amount";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import {
@@ -69,7 +70,9 @@ function DepositFormView({ form }: { form: DepositForm }) {
 	});
 	const pending = form.tx.status === "pending";
 	const gated = form.gate !== null;
-	const reason = reasonText(step, asset.symbol, amount);
+	const reason = form.amountInvalid
+		? invalidAmountText(asset.decimals)
+		: reasonText(step, asset.symbol, amount);
 	const summary =
 		form.amount !== undefined &&
 		form.amount > 0n &&
@@ -79,7 +82,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 
 	const onSubmit = (event: FormEvent) => {
 		event.preventDefault();
-		if (gated) return;
+		if (gated || form.wrongNetwork) return;
 		if (step.kind === "revoke") form.revoke();
 		else if (step.kind === "approve") form.approve();
 		else if (step.kind === "deposit") form.deposit();

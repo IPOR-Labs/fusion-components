@@ -28,6 +28,7 @@ const FORM: WithdrawForm = {
 	amountText: "250",
 	setAmountText: fn(),
 	amount: 250_000000n,
+	amountInvalid: false,
 	wrongNetwork: false,
 	gates: { withdraw: null, redeem: null, request: null },
 	tx: { status: "idle" },
@@ -132,6 +133,27 @@ export const EnterAmount: Story = {
 	play: async ({ args, canvas, userEvent }) => {
 		await expect(
 			canvas.getByText("Enter an amount to withdraw."),
+		).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
+		await expect(formOf(args.data).withdraw).not.toHaveBeenCalled();
+		await expect(formOf(args.data).redeem).not.toHaveBeenCalled();
+	},
+};
+
+export const InvalidAmount: Story = {
+	args: {
+		data: ready({
+			amountText: "0,5,5",
+			amount: undefined,
+			amountInvalid: true,
+		}),
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(
+			canvas.getByText(
+				"Invalid amount: use digits with one decimal point or comma, up to 6 decimals.",
+			),
 		).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
 		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
@@ -279,6 +301,50 @@ export const RedeemPaused: Story = {
 		).toBeDisabled();
 	},
 };
+
+/** A lock or pause makes every simulation revert, so the max instant is 0.
+ *  With a WithdrawManager the instant gate shows first; the request runs only
+ *  once the user chooses it. */
+const gatedWithWithdrawManager = (
+	form: Partial<WithdrawForm>,
+	note: RegExp,
+	requestLabel: string,
+): Story => ({
+	args: { data: ready({ ...SCHEDULED, maxInstant: 0n, ...form }) },
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(canvas.getByRole("note")).toHaveTextContent(note);
+		await expect(
+			canvas.getByRole("button", { name: "Withdraw" }),
+		).toBeDisabled();
+		await userEvent.click(
+			canvas.getByRole("button", { name: "Request withdrawal instead" }),
+		);
+		await userEvent.click(canvas.getByRole("button", { name: requestLabel }));
+		await expect(formOf(args.data).request).toHaveBeenCalled();
+	},
+});
+
+export const LockedWithWithdrawManager = gatedWithWithdrawManager(
+	{
+		gates: {
+			withdraw: { kind: "locked", unlockTime: 1_900_000_000n },
+			redeem: { kind: "locked", unlockTime: 1_900_000_000n },
+			request: null,
+		},
+	},
+	/locked/,
+	"Request withdrawal",
+);
+
+export const RedeemPausedWithWithdrawManager = gatedWithWithdrawManager(
+	{
+		amountText: "1000",
+		amount: 1_000_000000n,
+		gates: { withdraw: null, redeem: { kind: "paused" }, request: null },
+	},
+	/paused/,
+	"Request all",
+);
 
 const gatedBoth = (
 	reason: NonNullable<WithdrawForm["gates"]["withdraw"]>,

@@ -7,7 +7,12 @@ import {
 	toHex,
 	zeroAddress,
 } from "viem";
-import { useAccount, usePublicClient, useReadContracts } from "wagmi";
+import {
+	useAccount,
+	usePublicClient,
+	useReadContract,
+	useReadContracts,
+} from "wagmi";
 import { accessManagerAbi } from "../../abi/access-manager.abi";
 import { externalStateExecutorAbi } from "../../abi/external-state-executor.abi";
 import { plasmaVaultAbi } from "../../abi/plasma-vault.abi";
@@ -19,12 +24,7 @@ import {
 	type ExternalStateStatus,
 	getExternalStateStatus,
 } from "./external-state";
-import {
-	ACTION_SELECTORS,
-	type Gates,
-	getGates,
-	WHITELIST_ROLE,
-} from "./gates";
+import { ACTION_SELECTORS, type Gates, getGates, PUBLIC_ROLE } from "./gates";
 import {
 	EXTERNAL_STATE_PREHOOK_ADDRESSES,
 	PREHOOKS_READER_ADDRESSES,
@@ -36,8 +36,8 @@ export type GatesData =
 	| { status: "ready"; gates: Gates };
 
 /** Reads every gate of the current vault and account in two multicall rounds,
- *  plus the External State market only when the vault registers its
- *  pre-hook. */
+ *  plus the deposit role check on a private vault and the External State
+ *  market only when the vault registers its pre-hook. */
 export function useGates(): GatesData {
 	const { chainId, address: vault } = useVault();
 	const { address: account } = useAccount();
@@ -78,11 +78,20 @@ export function useGates(): GatesData {
 				functionName: "getTargetFunctionRole",
 				args: [vault, ACTION_SELECTORS.deposit],
 			},
-			{ ...manager, functionName: "hasRole", args: [WHITELIST_ROLE, user] },
 			{ ...manager, functionName: "getAccountLockTime", args: [user] },
 			{ ...manager, functionName: "isTargetClosed", args: [vault] },
 		],
 		query: { enabled: accessManager !== undefined },
+	});
+	const depositRole = accessReads.data?.[0];
+	const isPrivate = depositRole !== undefined && depositRole !== PUBLIC_ROLE;
+
+	// Round 3, private vaults only: does the account hold the deposit role.
+	const roleRead = useReadContract({
+		...manager,
+		functionName: "hasRole",
+		args: [depositRole ?? PUBLIC_ROLE, user],
+		query: { enabled: isPrivate },
 	});
 
 	const externalStatePrehook = EXTERNAL_STATE_PREHOOK_ADDRESSES[chainId];
@@ -98,7 +107,7 @@ export function useGates(): GatesData {
 		enabled: usesExternalState && client !== undefined,
 	});
 
-	const queries = [vaultReads, accessReads, externalState];
+	const queries = [vaultReads, accessReads, roleRead, externalState];
 	const failed = queries.filter((query) => query.isError);
 	const firstError = failed[0]?.error;
 
@@ -118,17 +127,20 @@ export function useGates(): GatesData {
 	if (
 		prehooks === undefined ||
 		accessReads.data === undefined ||
+		depositRole === undefined ||
+		(isPrivate && roleRead.data === undefined) ||
 		(usesExternalState && externalState.data === undefined)
 	)
 		return { status: "loading" };
 
-	const [depositRole, [whitelisted], lockTime, closed] = accessReads.data;
+	const [, lockTime, closed] = accessReads.data;
 	return {
 		status: "ready",
 		gates: getGates({
 			chainId,
 			depositRole,
-			whitelisted,
+			// getGates ignores it on a public vault.
+			whitelisted: roleRead.data?.[0] ?? false,
 			lockTime,
 			now: BigInt(Math.floor(Date.now() / 1000)),
 			closed,

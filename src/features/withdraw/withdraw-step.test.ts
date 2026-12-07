@@ -5,6 +5,7 @@ import {
 	getWithdrawStep,
 	hasOpenRequest,
 	instantFeeShares,
+	instantWithdrawCap,
 	MAX_SIMULATIONS,
 } from "./withdraw-step";
 
@@ -90,6 +91,9 @@ describe("getWithdrawStep", () => {
 		maxInstant: 1_000n as bigint | undefined,
 		hasWithdrawManager: false,
 		hasOpenRequest: false,
+		instantGated: false,
+		requestChosen: false,
+		feeRate: 0n,
 	};
 
 	it("says there is no position before anything else", () => {
@@ -171,6 +175,21 @@ describe("getWithdrawStep", () => {
 				maxInstant: 500n,
 			});
 		});
+
+		// A lock or pause makes every simulation revert, so the max instant is 0.
+		const locked = { ...scheduled, maxInstant: 0n, instantGated: true };
+
+		it("shows the instant gate, not a request, on a locked vault", () => {
+			expect(getWithdrawStep({ ...locked, amount: 600n })).toEqual({
+				kind: "instant-gated",
+			});
+		});
+
+		it("requests once the user chooses it on a locked vault", () => {
+			expect(
+				getWithdrawStep({ ...locked, amount: 600n, requestChosen: true }),
+			).toEqual({ kind: "request", all: false, replaces: false });
+		});
 	});
 
 	it("redeems all shares for the full position", () => {
@@ -185,6 +204,42 @@ describe("getWithdrawStep", () => {
 		expect(
 			getWithdrawStep({ ...base, amount: 100n, maxInstant: 100n }).kind,
 		).toBe("withdraw");
+	});
+
+	describe("with a 0.5% withdraw fee", () => {
+		// maxWithdraw is value × (1 − fee): 995 of 1,000.
+		const fee = { ...base, feeRate: 5n * 10n ** 15n };
+
+		it("does not withdraw a part above the value net of the fee", () => {
+			expect(getWithdrawStep({ ...fee, amount: 999n })).toEqual({
+				kind: "above-instant",
+				maxInstant: 995n,
+			});
+		});
+
+		it("sends a part above the net value to a request with a WithdrawManager", () => {
+			expect(
+				getWithdrawStep({ ...fee, amount: 999n, hasWithdrawManager: true }),
+			).toEqual({ kind: "request", all: false, replaces: false });
+		});
+
+		it("withdraws a part up to the net value", () => {
+			expect(getWithdrawStep({ ...fee, amount: 995n }).kind).toBe("withdraw");
+		});
+
+		it("still redeems the full value", () => {
+			expect(getWithdrawStep({ ...fee, amount: 1_000n }).kind).toBe("redeem");
+		});
+	});
+});
+
+describe("instantWithdrawCap", () => {
+	it("caps the search result at the value net of the fee", () => {
+		expect(instantWithdrawCap(1_000n, 1_000n, 5n * 10n ** 15n)).toBe(995n);
+	});
+
+	it("keeps a search result below the net value", () => {
+		expect(instantWithdrawCap(600n, 1_000n, 5n * 10n ** 15n)).toBe(600n);
 	});
 });
 

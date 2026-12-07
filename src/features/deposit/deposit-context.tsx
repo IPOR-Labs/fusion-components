@@ -27,6 +27,8 @@ export interface DepositForm {
 	setAmountText: (text: string) => void;
 	/** `amountText` in asset units; undefined when empty or invalid. */
 	amount: bigint | undefined;
+	/** `amountText` is not an amount or has more decimals than the token. */
+	amountInvalid: boolean;
 	/** The onboarding contribution in asset units; undefined while it loads. */
 	feeAssets: bigint | undefined;
 	wrongNetwork: boolean;

@@ -4,7 +4,8 @@ export type TransactionStep = "simulate" | "wallet" | "receipt";
 
 /** Simulate, then write, then wait for the receipt. A Safe returns its
  *  transaction hash once the owners must still sign and execute it, so the
- *  receipt wait is skipped there (D27). Throws the step's error as is; wagmi's
+ *  receipt wait is skipped there (D27), and so is `onConfirmed`: nothing has
+ *  executed yet. Throws the step's error as is; wagmi's
  *  `waitForTransactionReceipt` throws on a reverted receipt. */
 export async function runTransaction<Request>(steps: {
 	simulate: () => Promise<Request>;
@@ -12,6 +13,7 @@ export async function runTransaction<Request>(steps: {
 	waitForReceipt: (hash: Hash) => Promise<unknown>;
 	isSafe: boolean;
 	onStep: (step: TransactionStep) => void;
+	onConfirmed?: () => void;
 }): Promise<{ hash: Hash; safe: boolean }> {
 	steps.onStep("simulate");
 	const request = await steps.simulate();
@@ -21,5 +23,6 @@ export async function runTransaction<Request>(steps: {
 
 	steps.onStep("receipt");
 	await steps.waitForReceipt(hash);
+	steps.onConfirmed?.();
 	return { hash, safe: false };
 }

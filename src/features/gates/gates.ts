@@ -51,7 +51,7 @@ export interface GateInputs {
 	chainId: SupportedChainId;
 	/** `getTargetFunctionRole(vault, deposit selector)`. */
 	depositRole: bigint;
-	/** `hasRole(WHITELIST_ROLE, account)`. */
+	/** `hasRole(depositRole, account)`; ignored when the role is `PUBLIC_ROLE`. */
 	whitelisted: boolean;
 	/** `getAccountLockTime(account)`, unix seconds; 0 when never deposited. */
 	lockTime: bigint;

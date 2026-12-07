@@ -39,6 +39,9 @@ export type WithdrawStep =
 	| { kind: "above-balance" }
 	| { kind: "checking" }
 	| { kind: "above-instant"; maxInstant: bigint }
+	/** The instant path is gated (lock, pause): its notice first, a request
+	 *  only once the user chooses it. */
+	| { kind: "instant-gated" }
 	/** `all` requests every share; `replaces` overwrites the open request. */
 	| { kind: "request"; all: boolean; replaces: boolean }
 	| { kind: "redeem" }
@@ -56,6 +59,13 @@ export function getWithdrawStep(args: {
 	maxInstant: bigint | undefined;
 	hasWithdrawManager: boolean;
 	hasOpenRequest: boolean;
+	/** The gate of the instant action for this amount (`redeem` or
+	 *  `withdraw`) is closed. */
+	instantGated: boolean;
+	/** The user chose a request over the gated instant path. */
+	requestChosen: boolean;
+	/** The instant withdraw fee, 1e18 for 100%. */
+	feeRate: bigint;
 }): WithdrawStep {
 	if (args.value === 0n) return { kind: "no-position" };
 	if (args.amount === undefined || args.amount === 0n)
@@ -63,10 +73,15 @@ export function getWithdrawStep(args: {
 	if (args.amount > args.value) return { kind: "above-balance" };
 	if (args.maxInstant === undefined) return { kind: "checking" };
 	const all = args.amount === args.value;
-	if (args.amount > args.maxInstant)
-		return args.hasWithdrawManager
-			? { kind: "request", all, replaces: args.hasOpenRequest }
-			: { kind: "above-instant", maxInstant: args.maxInstant };
+	const cap = instantWithdrawCap(args.maxInstant, args.value, args.feeRate);
+	// The full position is a `redeem`, instant when the search's redeem passed.
+	if (args.amount > (all ? args.maxInstant : cap)) {
+		if (!args.hasWithdrawManager)
+			return { kind: "above-instant", maxInstant: cap };
+		if (args.instantGated && !args.requestChosen)
+			return { kind: "instant-gated" };
+		return { kind: "request", all, replaces: args.hasOpenRequest };
+	}
 	return all ? { kind: "redeem" } : { kind: "withdraw" };
 }
 
@@ -86,6 +101,18 @@ export function hasOpenRequest(
 export function amountMinusFee(amount: bigint, feeRate: bigint) {
 	const fee = (amount * feeRate) / 10n ** 18n;
 	return { fee: fee > 0n ? fee : null, payout: amount - fee };
+}
+
+/** The most a partial `withdraw` pays now: the search result capped at
+ *  `maxWithdraw`, value × (1 − fee) (`PlasmaVault.sol:1028-1041`). A passing
+ *  full redeem makes the search return the whole value, above that cap. */
+export function instantWithdrawCap(
+	maxInstant: bigint,
+	value: bigint,
+	feeRate: bigint,
+) {
+	const net = amountMinusFee(value, feeRate).payout;
+	return maxInstant < net ? maxInstant : net;
 }
 
 /** An instant `withdraw(amount)` pays exactly `amount` (D48). The fee is
