@@ -50,7 +50,7 @@ export const CurrentValueWithShares: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.getByText("Current value")).toBeVisible();
 		await expect(canvas.getByRole("definition")).toHaveTextContent(
-			"1052.3 USDC (1000 shares)",
+			"1,052.3 USDC (1,000 shares)",
 		);
 	},
 };

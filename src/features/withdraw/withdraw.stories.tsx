@@ -16,12 +16,12 @@ const HASH =
 // WithdrawManager, so instant only.
 const FORM: WithdrawForm = {
 	asset: { symbol: "USDC", decimals: 6 },
-	shares: 990_000000000000000000n,
 	value: 1_000_000000n,
 	maxInstant: 1_000_000000n,
 	feeRate: 0n,
 	instantFee: undefined,
 	hasWithdrawManager: false,
+	withdrawWindow: 0n,
 	requestFeeRate: 0n,
 	shareDecimals: 18,
 	openRequest: null,
@@ -36,9 +36,11 @@ const FORM: WithdrawForm = {
 	request: fn(),
 };
 
-// A WithdrawManager with a 1% request fee and 100 USDC payable now.
+// A WithdrawManager with a 1% request fee, a 2-day window and 100 USDC
+// payable now.
 const SCHEDULED: Partial<WithdrawForm> = {
 	hasWithdrawManager: true,
+	withdrawWindow: 172_800n,
 	requestFeeRate: 10n ** 16n,
 	maxInstant: 100_000000n,
 };
@@ -109,33 +111,44 @@ export const ReadError: Story = {
 export const NoPosition: Story = {
 	args: {
 		data: ready({
-			shares: 0n,
 			value: 0n,
 			maxInstant: 0n,
 			amountText: "",
 			amount: undefined,
 		}),
 	},
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(
 			canvas.getByText("You have no shares in this vault."),
 		).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
+	},
+};
+
+/** Submit stays enabled: with no amount it focuses the input and sends nothing. */
+export const EnterAmount: Story = {
+	args: { data: ready({ amountText: "", amount: undefined }) },
+	play: async ({ args, canvas, userEvent }) => {
 		await expect(
-			canvas.getByRole("button", { name: "Withdraw" }),
-		).toBeDisabled();
+			canvas.getByText("Enter an amount to withdraw."),
+		).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
+		await expect(formOf(args.data).withdraw).not.toHaveBeenCalled();
+		await expect(formOf(args.data).redeem).not.toHaveBeenCalled();
 	},
 };
 
 export const CheckingLiquidity: Story = {
 	args: { data: ready({ maxInstant: undefined }) },
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(canvas.getByText(/Available instantly/)).toHaveTextContent(
 			"checking…",
 		);
 		await expect(canvas.getByRole("button", { name: "Max" })).toBeDisabled();
-		await expect(
-			canvas.getByRole("button", { name: "Withdraw" }),
-		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
 };
 
@@ -206,13 +219,12 @@ export const MaxBelowPosition: Story = {
 
 export const AboveBalance: Story = {
 	args: { data: ready({ amountText: "1500", amount: 1_500_000000n }) },
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(
 			canvas.getByText("The amount is above your current value."),
 		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Withdraw" }),
-		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
 };
 
@@ -334,16 +346,15 @@ export const TransactionError: Story = {
  *  instant is the only path (U7). */
 export const NoWithdrawManager: Story = {
 	args: { data: ready({ maxInstant: 100_000000n }) },
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(
 			canvas.getByText("The vault can pay up to 100 USDC now."),
 		).toBeVisible();
 		await expect(
 			canvas.queryByRole("button", { name: /Request/ }),
 		).not.toBeInTheDocument();
-		await expect(
-			canvas.getByRole("button", { name: "Withdraw" }),
-		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
 };
 
@@ -363,7 +374,9 @@ export const Request: Story = {
 		data: ready({ ...SCHEDULED, amountText: "500", amount: 500_000000n }),
 	},
 	play: async ({ args, canvas, userEvent }) => {
-		await expect(canvas.getByText(/schedules a request/)).toBeVisible();
+		await expect(canvas.getByText(/schedules a request/)).toHaveTextContent(
+			/releases the funds within 1d\. Claim them by .+, or the request expires\./,
+		);
 		await expect(canvas.getByText("Request fee (1%)")).toBeVisible();
 		await expect(canvas.getByText("5 USDC")).toBeVisible();
 		await expect(canvas.getByText("495 USDC")).toBeVisible();
@@ -436,9 +449,10 @@ export const RequestLoadingShares: Story = {
 			request: undefined,
 		}),
 	},
-	play: async ({ canvas }) => {
-		await expect(
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(
 			canvas.getByRole("button", { name: "Request withdrawal" }),
-		).toBeDisabled();
+		);
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
 };

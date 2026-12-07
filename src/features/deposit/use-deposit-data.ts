@@ -4,6 +4,7 @@ import {
 	useAccount,
 	useBalance,
 	useConfig,
+	useEstimateFeesPerGas,
 	useReadContract,
 	useReadContracts,
 } from "wagmi";
@@ -21,6 +22,7 @@ import { approveAbi } from "./approve.abi";
 import type { DepositData } from "./deposit-context";
 import {
 	buildZapIn,
+	nativeMax,
 	pickNativeZaps,
 	ZAP_IN_NATIVE_TOKEN_ADDRESS,
 } from "./native-zaps";
@@ -88,6 +90,10 @@ export function useDepositData(): DepositData {
 		chainId,
 		address: account,
 		query: { enabled: native !== undefined && account !== undefined },
+	});
+	const fees = useEstimateFeesPerGas({
+		chainId,
+		query: { enabled: useNative },
 	});
 
 	// Onboarding contribution: amount → shares → fee shares → fee assets, as
@@ -198,6 +204,10 @@ export function useDepositData(): DepositData {
 		balance: useNative ? (nativeBalance.data?.value ?? 0n) : balance,
 		// Native token needs no approval.
 		allowance: useNative ? maxUint256 : allowance,
+		max: useNative
+			? fees.data &&
+				nativeMax(nativeBalance.data?.value ?? 0n, fees.data.maxFeePerGas)
+			: balance,
 		maxDeposit,
 		feeRate: overview.depositFee,
 		amountText,

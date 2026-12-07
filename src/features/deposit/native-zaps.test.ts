@@ -4,7 +4,9 @@ import {
 	buildZapIn,
 	NATIVE_ZAPS,
 	type NativeZap,
+	nativeMax,
 	pickNativeZaps,
+	ZAP_IN_GAS_LIMIT,
 } from "./native-zaps";
 
 const WETH_MAINNET = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
@@ -57,5 +59,22 @@ describe("buildZapIn", () => {
 	it("stake allows 0.5% slippage", () => {
 		const zapIn = buildZapIn({ ...args, zap: stake, asset: STETH });
 		expect(zapIn.minAmountToDeposit).toBe(995_000n);
+	});
+});
+
+describe("nativeMax", () => {
+	const fee = 10n ** 9n; // 1 gwei
+	const reserve = fee * ZAP_IN_GAS_LIMIT;
+
+	it("keeps maxFeePerGas × the zapIn gas limit for gas", () => {
+		expect(nativeMax(10n ** 18n, fee)).toBe(10n ** 18n - reserve);
+	});
+
+	it("gives 0 when the balance is below the reserve", () => {
+		expect(nativeMax(reserve - 1n, fee)).toBe(0n);
+	});
+
+	it("gives 0 when the balance equals the reserve", () => {
+		expect(nativeMax(reserve, fee)).toBe(0n);
 	});
 });

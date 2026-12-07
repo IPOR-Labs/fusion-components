@@ -1,7 +1,7 @@
 import { useId } from "react";
-import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
 import { formatDuration } from "../gates/gates";
+import { formatAmount } from "../overview/overview";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import { ClaimContext, type ClaimForm, useClaim } from "./claim-context";
@@ -55,7 +55,7 @@ function ClaimFormView({ form }: { form: ClaimForm }) {
 		return <p>You have no withdraw request in this vault.</p>;
 
 	const shares = (value: bigint) =>
-		`${formatUnits(value, form.shareDecimals)} shares`;
+		`${formatAmount(value, form.shareDecimals)} shares`;
 	const left = (until: bigint) => formatDuration(until - form.now);
 	const canClaim =
 		state.kind === "claimable" || state.kind === "partially-claimable";

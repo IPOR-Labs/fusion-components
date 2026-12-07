@@ -51,7 +51,7 @@ export const Loaded: Story = {
 			canvas.getByRole("heading", { name: "Example USDC Vault" }),
 		).toBeVisible();
 		await expect(canvas.getByText("1.0523 USDC")).toBeVisible();
-		await expect(canvas.getByText("1000000 USDC")).toBeVisible();
+		await expect(canvas.getByText("1,000,000 USDC")).toBeVisible();
 		await expect(canvas.getByLabelText("Capacity used")).toHaveAttribute(
 			"value",
 			String(LOADED.totalSupply),

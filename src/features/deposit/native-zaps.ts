@@ -119,6 +119,15 @@ export function pickNativeZaps(chainId: number, asset: Address) {
 	});
 }
 
+/** Gas kept for the `zapIn` transaction when Max pays with the native token. */
+export const ZAP_IN_GAS_LIMIT = 1_000_000n;
+
+/** Max for the native token: the balance minus `maxFeePerGas × ZAP_IN_GAS_LIMIT`, at least 0. */
+export function nativeMax(balance: bigint, maxFeePerGas: bigint) {
+	const reserve = maxFeePerGas * ZAP_IN_GAS_LIMIT;
+	return balance > reserve ? balance - reserve : 0n;
+}
+
 /** The `zapIn` argument: native `amount` in, `asset` out into `vault`. */
 export function buildZapIn(args: {
 	zap: NativeZap;

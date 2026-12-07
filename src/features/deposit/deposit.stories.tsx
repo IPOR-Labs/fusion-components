@@ -30,6 +30,7 @@ const FORM: DepositForm = {
 	},
 	native: null,
 	balance: 1_000_000000n,
+	max: 1_000_000000n,
 	allowance: 0n,
 	maxDeposit: 50_000_000000n,
 	feeRate: 0n,
@@ -111,23 +112,31 @@ export const ReadError: Story = {
 
 export const NoBalance: Story = {
 	args: { data: ready({ balance: 0n, amountText: "", amount: undefined }) },
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(canvas.getByText("Balance: 0 USDC")).toBeVisible();
 		await expect(
 			canvas.getByText("You have no USDC to deposit."),
 		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Deposit" }),
-		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
+	},
+};
+
+/** Submit stays enabled: with no amount it focuses the input and sends nothing. */
+export const EnterAmount: Story = {
+	args: { data: ready({ amountText: "", amount: undefined }) },
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(canvas.getByText("Enter an amount to deposit.")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
+		await expect(formOf(args.data).approve).not.toHaveBeenCalled();
+		await expect(formOf(args.data).deposit).not.toHaveBeenCalled();
 	},
 };
 
 export const MaxFillsBalance: Story = {
 	args: { data: ready({ amountText: "", amount: undefined }) },
 	play: async ({ args, canvas, userEvent }) => {
-		await expect(
-			canvas.getByRole("button", { name: "Deposit" }),
-		).toBeDisabled();
 		await userEvent.click(canvas.getByRole("button", { name: "Max" }));
 		await expect(formOf(args.data).setAmountText).toHaveBeenCalledWith("1000");
 	},
@@ -135,13 +144,12 @@ export const MaxFillsBalance: Story = {
 
 export const AboveBalance: Story = {
 	args: { data: ready({ amountText: "1500", amount: 1_500_000000n }) },
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(
 			canvas.getByText("The amount is above your USDC balance."),
 		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Deposit" }),
-		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
 };
 
@@ -277,15 +285,14 @@ export const FeeShown: Story = {
 
 export const AboveCap: Story = {
 	args: { data: ready({ maxDeposit: 100_000000n }) },
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(
 			canvas.getByText(
 				"The amount is above the vault's supply cap. You can deposit up to 100 USDC.",
 			),
 		).toBeVisible();
-		await expect(
-			canvas.getByRole("button", { name: "Deposit" }),
-		).toBeDisabled();
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
 };
 
@@ -345,6 +352,7 @@ const WETH_FORM: Partial<DepositForm> = {
 		decimals: 18,
 	},
 	balance: 2n * 10n ** 18n,
+	max: 2n * 10n ** 18n,
 	maxDeposit: 100n * 10n ** 18n,
 	amountText: "1",
 	amount: 10n ** 18n,
@@ -359,6 +367,8 @@ const ETH_FORM: Partial<DepositForm> = {
 		decimals: 18,
 	},
 	native: { ...NATIVE, selected: true },
+	// 2 ETH minus a 0.01 ETH gas reserve.
+	max: 199n * 10n ** 16n,
 };
 
 export const NativeZapOffered: Story = {
@@ -389,6 +399,21 @@ export const NativeZapSelected: Story = {
 		await expect(canvas.getByText("Amount (ETH)")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
 		await expect(formOf(args.data).deposit).toHaveBeenCalled();
+	},
+};
+
+export const NativeMaxKeepsGas: Story = {
+	args: { data: ready({ ...ETH_FORM, amountText: "", amount: undefined }) },
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "Max" }));
+		await expect(formOf(args.data).setAmountText).toHaveBeenCalledWith("1.99");
+	},
+};
+
+export const NativeMaxWaitsForFees: Story = {
+	args: { data: ready({ ...ETH_FORM, max: undefined }) },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("button", { name: "Max" })).toBeDisabled();
 	},
 };
 

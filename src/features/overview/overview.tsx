@@ -15,6 +15,16 @@ export function Overview() {
 // A fee rate is 1e18 for 100%, so 16 decimals give percent.
 export const formatFee = (fee: bigint) => `${formatUnits(fee, 16)}%`;
 
+const amountFormat = new Intl.NumberFormat(undefined, {
+	maximumFractionDigits: 6,
+});
+
+// A string input keeps every digit; a Number would round above 2^53.
+export const formatAmount = (value: bigint, decimals: number) =>
+	amountFormat.format(
+		formatUnits(value, decimals) as Intl.StringNumericLiteral,
+	);
+
 export function OverviewView() {
 	const data = useOverview();
 
@@ -40,7 +50,7 @@ export function OverviewView() {
 
 	const o = data.overview;
 	const amount = (value: bigint) =>
-		`${formatUnits(value, o.assetDecimals)} ${o.assetSymbol}`;
+		`${formatAmount(value, o.assetDecimals)} ${o.assetSymbol}`;
 
 	return (
 		<section aria-labelledby="overview-heading" className="flex flex-col gap-6">

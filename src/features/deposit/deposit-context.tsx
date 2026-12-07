@@ -16,6 +16,9 @@ export interface DepositForm {
 	/** Asset units. */
 	balance: bigint;
 	allowance: bigint;
+	/** What Max fills: the balance, minus a gas reserve for the native token.
+	 *  Undefined while the gas fee estimate loads. */
+	max: bigint | undefined;
 	/** `maxDeposit(account)`: the room left under the supply cap. */
 	maxDeposit: bigint;
 	/** Deposit fee rate, 1e18 = 100%. */

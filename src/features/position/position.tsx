@@ -1,4 +1,4 @@
-import { formatUnits } from "viem";
+import { formatAmount } from "../overview/overview";
 import { PositionContext, usePosition } from "./position-context";
 import { usePositionData } from "./use-position-data";
 
@@ -40,10 +40,10 @@ export function PositionView() {
 					{/* "Current value", not "Deposited": it moves with the share price. */}
 					<dt className="text-text-muted">Current value</dt>
 					<dd className="text-right tabular-nums">
-						{formatUnits(data.position.value, data.position.assetDecimals)}{" "}
+						{formatAmount(data.position.value, data.position.assetDecimals)}{" "}
 						{data.position.assetSymbol}{" "}
 						<span className="text-text-muted">
-							({formatUnits(data.position.shares, data.position.shareDecimals)}{" "}
+							({formatAmount(data.position.shares, data.position.shareDecimals)}{" "}
 							shares)
 						</span>
 					</dd>

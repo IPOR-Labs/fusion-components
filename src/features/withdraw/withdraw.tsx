@@ -1,7 +1,8 @@
 import { type FormEvent, useId } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
-import { formatFee } from "../overview/overview";
+import { formatDuration } from "../gates/gates";
+import { formatAmount, formatFee } from "../overview/overview";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import { useWithdrawData } from "./use-withdraw-data";
@@ -58,7 +59,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 	const reasonId = useId();
 	const { asset } = form;
 	const amount = (value: bigint) =>
-		`${formatUnits(value, asset.decimals)} ${asset.symbol}`;
+		`${formatAmount(value, asset.decimals)} ${asset.symbol}`;
 
 	const step = getWithdrawStep({
 		amount: form.amount,
@@ -75,11 +76,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 			? form.gates.redeem
 			: form.gates.withdraw;
 	const gated = gate !== null;
-	const enabled =
-		step.kind === "redeem" ||
-		step.kind === "withdraw" ||
-		(requesting && form.request !== undefined);
-	const reason = reasonText(step, amount);
+	const reason = reasonText(step, amount, form.withdrawWindow);
 	const feeRate = requesting ? form.requestFeeRate : form.feeRate;
 	// A request and `redeem` take the fee out of the amount; an instant
 	// `withdraw` pays the amount and burns the fee as extra shares (D48).
@@ -105,7 +102,8 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 		if (gated) return;
 		if (step.kind === "redeem") form.redeem();
 		else if (step.kind === "withdraw") form.withdraw();
-		else if (requesting) form.request?.();
+		else if (requesting && form.request) form.request();
+		else document.getElementById(inputId)?.focus();
 	};
 
 	return (
@@ -149,7 +147,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 				</p>
 				{form.openRequest !== null && (
 					<p className="text-sm text-text-muted">
-						Open request: {formatUnits(form.openRequest, form.shareDecimals)}{" "}
+						Open request: {formatAmount(form.openRequest, form.shareDecimals)}{" "}
 						shares
 					</p>
 				)}
@@ -171,7 +169,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 								{`Withdraw fee (${formatFee(feeRate)})`}
 							</dt>
 							<dd className="text-right tabular-nums">
-								{formatUnits(instantFee.shares, form.shareDecimals)} shares (
+								{formatAmount(instantFee.shares, form.shareDecimals)} shares (
 								{amount(instantFee.value)})
 							</dd>
 						</>
@@ -196,7 +194,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 			) : (
 				<button
 					type="submit"
-					disabled={gated || !enabled || pending}
+					disabled={gated || pending}
 					className="min-h-12 rounded-md bg-accent px-4 font-medium text-accent-text disabled:opacity-50"
 				>
 					{buttonLabel(step)}
@@ -208,10 +206,25 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 	);
 }
 
-function reasonText(step: WithdrawStep, amount: (value: bigint) => string) {
+// The main app's estimate: the curator releases within half the window, and
+// the claim deadline is the window from now (U2).
+function requestTiming(withdrawWindow: bigint) {
+	const deadline = new Date(
+		Date.now() + Number(withdrawWindow) * 1000,
+	).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+	return `The curator releases the funds within ${formatDuration(withdrawWindow / 2n)}. Claim them by ${deadline}, or the request expires.`;
+}
+
+function reasonText(
+	step: WithdrawStep,
+	amount: (value: bigint) => string,
+	withdrawWindow: bigint,
+) {
 	switch (step.kind) {
 		case "no-position":
 			return "You have no shares in this vault.";
+		case "enter-amount":
+			return "Enter an amount to withdraw.";
 		case "above-balance":
 			return "The amount is above your current value.";
 		case "checking":
@@ -219,7 +232,7 @@ function reasonText(step: WithdrawStep, amount: (value: bigint) => string) {
 		case "above-instant":
 			return `The vault can pay up to ${amount(step.maxInstant)} now.`;
 		case "request":
-			return `Above what the vault can pay now, so this schedules a request${step.all ? " for all your shares" : ""}. You claim it once the curator releases the funds.${step.replaces ? " It replaces your open request, and that request's fee is not refunded." : ""}`;
+			return `Above what the vault can pay now, so this schedules a request${step.all ? " for all your shares" : ""}. ${requestTiming(withdrawWindow)}${step.replaces ? " It replaces your open request, and that request's fee is not refunded." : ""}`;
 		case "redeem":
 			return "Redeems all your shares, so no dust is left.";
 		default:

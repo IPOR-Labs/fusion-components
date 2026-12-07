@@ -177,7 +177,6 @@ export function useWithdrawData(): WithdrawData {
 	return {
 		status: "ready",
 		asset: { symbol: overview.assetSymbol, decimals: overview.assetDecimals },
-		shares: position.shares,
 		value: position.value,
 		maxInstant: maxInstant.data,
 		feeRate: overview.withdrawFee ?? 0n,
@@ -186,6 +185,7 @@ export function useWithdrawData(): WithdrawData {
 				? { shares: feeShares, value: feeValue.data }
 				: undefined,
 		hasWithdrawManager: withdrawManager !== undefined,
+		withdrawWindow: requestInfo.data?.withdrawWindowInSeconds ?? 0n,
 		requestFeeRate: overview.requestFee ?? 0n,
 		shareDecimals: overview.shareDecimals,
 		openRequest:

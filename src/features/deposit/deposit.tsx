@@ -1,7 +1,7 @@
 import { type FormEvent, useId } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
-import { formatFee } from "../overview/overview";
+import { formatAmount, formatFee } from "../overview/overview";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import {
@@ -57,7 +57,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 	const reasonId = useId();
 	const { asset } = form;
 	const amount = (value: bigint) =>
-		`${formatUnits(value, asset.decimals)} ${asset.symbol}`;
+		`${formatAmount(value, asset.decimals)} ${asset.symbol}`;
 
 	const step = getDepositStep({
 		chainId: form.chainId,
@@ -84,6 +84,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 		if (step.kind === "revoke") form.revoke();
 		else if (step.kind === "approve") form.approve();
 		else if (step.kind === "deposit") form.deposit();
+		else document.getElementById(inputId)?.focus();
 	};
 
 	return (
@@ -119,10 +120,11 @@ function DepositFormView({ form }: { form: DepositForm }) {
 					/>
 					<button
 						type="button"
+						disabled={form.max === undefined}
 						onClick={() =>
-							form.setAmountText(formatUnits(form.balance, asset.decimals))
+							form.setAmountText(formatUnits(form.max ?? 0n, asset.decimals))
 						}
-						className="rounded border border-border px-3"
+						className="rounded border border-border px-3 disabled:opacity-50"
 					>
 						Max
 					</button>
@@ -164,7 +166,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 			) : (
 				<button
 					type="submit"
-					disabled={gated || !action.enabled || pending}
+					disabled={gated || pending}
 					className="min-h-12 rounded-md bg-accent px-4 font-medium text-accent-text disabled:opacity-50"
 				>
 					{action.label(asset.symbol)}
@@ -178,15 +180,15 @@ function DepositFormView({ form }: { form: DepositForm }) {
 
 const ACTIONS: Record<
 	DepositStep["kind"],
-	{ enabled: boolean; label: (symbol: string) => string }
+	{ label: (symbol: string) => string }
 > = {
-	"enter-amount": { enabled: false, label: () => "Deposit" },
-	"no-balance": { enabled: false, label: () => "Deposit" },
-	"insufficient-balance": { enabled: false, label: () => "Deposit" },
-	"above-cap": { enabled: false, label: () => "Deposit" },
-	revoke: { enabled: true, label: (symbol) => `Reset ${symbol} allowance` },
-	approve: { enabled: true, label: (symbol) => `Approve ${symbol}` },
-	deposit: { enabled: true, label: () => "Deposit" },
+	"enter-amount": { label: () => "Deposit" },
+	"no-balance": { label: () => "Deposit" },
+	"insufficient-balance": { label: () => "Deposit" },
+	"above-cap": { label: () => "Deposit" },
+	revoke: { label: (symbol) => `Reset ${symbol} allowance` },
+	approve: { label: (symbol) => `Approve ${symbol}` },
+	deposit: { label: () => "Deposit" },
 };
 
 function reasonText(
@@ -195,6 +197,8 @@ function reasonText(
 	amount: (value: bigint) => string,
 ) {
 	switch (step.kind) {
+		case "enter-amount":
+			return "Enter an amount to deposit.";
 		case "no-balance":
 			return `You have no ${symbol} to deposit.`;
 		case "insufficient-balance":

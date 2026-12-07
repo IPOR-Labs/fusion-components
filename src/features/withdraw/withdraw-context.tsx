@@ -4,9 +4,7 @@ import type { TransactionState } from "../transactions/use-contract-write";
 
 export interface WithdrawForm {
 	asset: { symbol: string; decimals: number };
-	/** The account's vault shares. */
-	shares: bigint;
-	/** The shares' current value, in asset units. */
+	/** The account's current value, in asset units. */
 	value: bigint;
 	/** What the vault can pay now, in asset units; undefined while it loads. */
 	maxInstant: bigint | undefined;
@@ -17,6 +15,10 @@ export interface WithdrawForm {
 	instantFee: { shares: bigint; value: bigint } | undefined;
 	/** A non-zero WithdrawManager offers the scheduled request (U7). */
 	hasWithdrawManager: boolean;
+	/** `requestInfo(account).withdrawWindowInSeconds`: a request is released
+	 *  within half of it and must be claimed before it ends. 0 without a
+	 *  WithdrawManager. */
+	withdrawWindow: bigint;
 	/** Request fee rate, 1e18 = 100%; 0 without a WithdrawManager. */
 	requestFeeRate: bigint;
 	shareDecimals: number;
