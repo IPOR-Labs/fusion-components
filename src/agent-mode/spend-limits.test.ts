@@ -58,7 +58,7 @@ describe("refuseAgentSend", () => {
 		expect(
 			refuseAgentSend({
 				chain: base,
-				callValues: [parseEther("0.01")],
+				value: parseEther("0.01"),
 				limits,
 				spent: { transactionCount: 2, valueSent: parseEther("0.01") },
 			}),
@@ -69,9 +69,9 @@ describe("refuseAgentSend", () => {
 		expect(
 			refuseAgentSend({
 				chain: base,
-				callValues: [0n, 0n],
+				value: 0n,
 				limits,
-				spent: { transactionCount: 2, valueSent: 0n },
+				spent: { transactionCount: 3, valueSent: 0n },
 			}),
 		).toMatch(/^\[agent-mode\] .*AGENT_MAX_TXS/);
 	});
@@ -80,7 +80,7 @@ describe("refuseAgentSend", () => {
 		expect(
 			refuseAgentSend({
 				chain: base,
-				callValues: [parseEther("0.011")],
+				value: parseEther("0.011"),
 				limits,
 				spent: nothingSpent,
 			}),
@@ -91,7 +91,7 @@ describe("refuseAgentSend", () => {
 		expect(
 			refuseAgentSend({
 				chain: base,
-				callValues: [parseEther("0.01")],
+				value: parseEther("0.01"),
 				limits,
 				spent: { transactionCount: 1, valueSent: parseEther("0.015") },
 			}),
@@ -102,7 +102,7 @@ describe("refuseAgentSend", () => {
 		expect(
 			refuseAgentSend({
 				chain: mainnet,
-				callValues: [0n],
+				value: 0n,
 				limits,
 				spent: nothingSpent,
 			}),

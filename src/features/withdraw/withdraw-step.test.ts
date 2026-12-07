@@ -4,7 +4,8 @@ import {
 	findMaxInstantWithdraw,
 	getWithdrawStep,
 	hasOpenRequest,
-	instantWithdrawSummary,
+	instantFeeShares,
+	MAX_SIMULATIONS,
 } from "./withdraw-step";
 
 const fail = () => Promise.reject(new Error("reverted"));
@@ -41,22 +42,20 @@ describe("findMaxInstantWithdraw", () => {
 		await expect(simulateWithdraw(max)).resolves.toBeUndefined();
 	});
 
-	it("never runs more simulations than maxSimulations, redeem included", async () => {
-		const maxSimulations = 4;
+	it("never runs more than MAX_SIMULATIONS simulations, redeem included", async () => {
 		const simulateRedeemAll = vi.fn(fail);
 		const simulateWithdraw = vi.fn((assets: bigint) =>
 			assets <= 600n ? Promise.resolve() : fail(),
 		);
+		// A balance this large would bisect far past the budget.
 		await findMaxInstantWithdraw({
 			balance: 1_000_000n,
 			simulateRedeemAll,
 			simulateWithdraw,
-			maxSimulations,
 		});
 		const total =
 			simulateRedeemAll.mock.calls.length + simulateWithdraw.mock.calls.length;
-		expect(total).toBeGreaterThan(0);
-		expect(total).toBeLessThanOrEqual(maxSimulations);
+		expect(total).toBe(MAX_SIMULATIONS);
 	});
 
 	it("returns 0 when there is no liquidity", async () => {
@@ -211,26 +210,14 @@ describe("amountMinusFee", () => {
 	});
 });
 
-describe("instantWithdrawSummary", () => {
-	it("pays the whole amount and burns the fee as extra shares", () => {
+describe("instantFeeShares", () => {
+	it("is the extra shares burned for the fee", () => {
 		// 1% fee at a 1:1 price: previewWithdraw(100) = 100 / 0.99, rounded up.
-		expect(
-			instantWithdrawSummary({
-				amount: 100n,
-				grossShares: 102n,
-				netShares: 100n,
-			}),
-		).toEqual({ payout: 100n, feeShares: 2n });
+		expect(instantFeeShares({ grossShares: 102n, netShares: 100n })).toBe(2n);
 	});
 
 	it("hides the fee when no extra shares are burned", () => {
-		expect(
-			instantWithdrawSummary({
-				amount: 100n,
-				grossShares: 100n,
-				netShares: 100n,
-			}),
-		).toEqual({ payout: 100n, feeShares: null });
+		expect(instantFeeShares({ grossShares: 100n, netShares: 100n })).toBe(null);
 	});
 });
 

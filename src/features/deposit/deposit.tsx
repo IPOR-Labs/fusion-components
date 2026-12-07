@@ -69,7 +69,6 @@ function DepositFormView({ form }: { form: DepositForm }) {
 	});
 	const pending = form.tx.status === "pending";
 	const gated = form.gate !== null;
-	const action = ACTIONS[step.kind];
 	const reason = reasonText(step, asset.symbol, amount);
 	const summary =
 		form.amount !== undefined &&
@@ -169,7 +168,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 					disabled={gated || pending}
 					className="min-h-12 rounded-md bg-accent px-4 font-medium text-accent-text disabled:opacity-50"
 				>
-					{action.label(asset.symbol)}
+					{buttonLabel(step, asset.symbol)}
 				</button>
 			)}
 
@@ -178,18 +177,11 @@ function DepositFormView({ form }: { form: DepositForm }) {
 	);
 }
 
-const ACTIONS: Record<
-	DepositStep["kind"],
-	{ label: (symbol: string) => string }
-> = {
-	"enter-amount": { label: () => "Deposit" },
-	"no-balance": { label: () => "Deposit" },
-	"insufficient-balance": { label: () => "Deposit" },
-	"above-cap": { label: () => "Deposit" },
-	revoke: { label: (symbol) => `Reset ${symbol} allowance` },
-	approve: { label: (symbol) => `Approve ${symbol}` },
-	deposit: { label: () => "Deposit" },
-};
+function buttonLabel(step: DepositStep, symbol: string) {
+	if (step.kind === "revoke") return `Reset ${symbol} allowance`;
+	if (step.kind === "approve") return `Approve ${symbol}`;
+	return "Deposit";
+}
 
 function reasonText(
 	step: DepositStep,

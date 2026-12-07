@@ -93,9 +93,6 @@ interface SendChain {
 	nativeCurrency: { symbol: string };
 }
 
-export const sum = (values: readonly bigint[]) =>
-	values.reduce((total, value) => total + value, 0n);
-
 /** The refusal message, or undefined when the chain may sign and send. */
 export function refuseOffAllowlistChain(args: {
 	chain: SendChain;
@@ -108,16 +105,16 @@ export function refuseOffAllowlistChain(args: {
 }
 
 /**
- * The refusal message for a send, or undefined when it fits every limit.
- * `callValues` holds the native currency of each transaction in the request.
+ * The refusal message for one transaction, or undefined when it fits every
+ * limit. `value` is its native currency, in wei.
  */
 export function refuseAgentSend(args: {
 	chain: SendChain;
-	callValues: readonly bigint[];
+	value: bigint;
 	limits: AgentSpendLimits;
 	spent: AgentRunSpend;
 }): string | undefined {
-	const { chain, callValues, limits, spent } = args;
+	const { chain, value, limits, spent } = args;
 	const symbol = chain.nativeCurrency.symbol;
 
 	const offAllowlist = refuseOffAllowlistChain({
@@ -127,20 +124,16 @@ export function refuseAgentSend(args: {
 	});
 	if (offAllowlist) return offAllowlist;
 
-	if (spent.transactionCount + callValues.length > limits.maxTransactions) {
+	if (spent.transactionCount + 1 > limits.maxTransactions) {
 		return `${PREFIX} refusing to send: this run has already broadcast ${spent.transactionCount} of the ${limits.maxTransactions} transactions AGENT_MAX_TXS allows. Restart pnpm dev:agent for a fresh budget.`;
 	}
 
-	const overLimit = callValues.find(
-		(value) => value > limits.maxTransactionValue,
-	);
-	if (overLimit !== undefined) {
-		return `${PREFIX} refusing to send ${formatEther(overLimit)} ${symbol} in one transaction: AGENT_MAX_TX_VALUE is ${formatEther(limits.maxTransactionValue)} ${symbol}.`;
+	if (value > limits.maxTransactionValue) {
+		return `${PREFIX} refusing to send ${formatEther(value)} ${symbol} in one transaction: AGENT_MAX_TX_VALUE is ${formatEther(limits.maxTransactionValue)} ${symbol}.`;
 	}
 
-	const requested = sum(callValues);
-	if (spent.valueSent + requested > limits.maxRunValue) {
-		return `${PREFIX} refusing to send ${formatEther(requested)} ${symbol}: this run has already sent ${formatEther(spent.valueSent)} of the ${formatEther(limits.maxRunValue)} ${symbol} AGENT_MAX_RUN_VALUE allows.`;
+	if (spent.valueSent + value > limits.maxRunValue) {
+		return `${PREFIX} refusing to send ${formatEther(value)} ${symbol}: this run has already sent ${formatEther(spent.valueSent)} of the ${formatEther(limits.maxRunValue)} ${symbol} AGENT_MAX_RUN_VALUE allows.`;
 	}
 
 	return undefined;

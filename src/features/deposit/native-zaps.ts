@@ -131,7 +131,6 @@ export function nativeMax(balance: bigint, maxFeePerGas: bigint) {
 /** The `zapIn` argument: native `amount` in, `asset` out into `vault`. */
 export function buildZapIn(args: {
 	zap: NativeZap;
-	chainId: number;
 	asset: Address;
 	vault: Address;
 	receiver: Address;

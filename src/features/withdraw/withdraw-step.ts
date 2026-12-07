@@ -4,26 +4,28 @@ const passes = (simulate: () => Promise<unknown>) =>
 		() => false,
 	);
 
+/** Simulations per max-instant search, redeem included, as the main app (D24). */
+export const MAX_SIMULATIONS = 6;
+
 /** The most the account can withdraw now, in asset units (D24). A full
  *  `redeem` simulation first: when it passes, the whole position. Otherwise a
  *  1 wei `withdraw` check (0 when it reverts), then a bisection with simulated
- *  `withdraw` calls, as the main app does, `maxSimulations` calls in all. The
+ *  `withdraw` calls, as the main app does, `MAX_SIMULATIONS` calls in all. The
  *  result is always an amount whose simulation passed. */
 export async function findMaxInstantWithdraw(args: {
 	/** The position's current value, in asset units. */
 	balance: bigint;
 	simulateRedeemAll: () => Promise<unknown>;
 	simulateWithdraw: (assets: bigint) => Promise<unknown>;
-	maxSimulations?: number;
 }): Promise<bigint> {
-	const { balance, simulateWithdraw, maxSimulations = 6 } = args;
+	const { balance, simulateWithdraw } = args;
 	if (balance === 0n) return 0n;
 	if (await passes(args.simulateRedeemAll)) return balance;
 	if (!(await passes(() => simulateWithdraw(1n)))) return 0n;
 
 	let low = 1n; // passed
 	let high = balance; // reverted (the full redeem did)
-	for (let count = 2; count < maxSimulations && high - low > 1n; count++) {
+	for (let count = 2; count < MAX_SIMULATIONS && high - low > 1n; count++) {
 		const mid = (low + high) / 2n;
 		if (await passes(() => simulateWithdraw(mid))) low = mid;
 		else high = mid;
@@ -89,14 +91,10 @@ export function amountMinusFee(amount: bigint, feeRate: bigint) {
 /** An instant `withdraw(amount)` pays exactly `amount` (D48). The fee is
  *  extra shares burned: `previewWithdraw(amount)` (`grossShares`) minus
  *  `convertToShares(amount)` (`netShares`), null when 0, so the row hides. */
-export function instantWithdrawSummary(args: {
-	amount: bigint;
+export function instantFeeShares(args: {
 	grossShares: bigint;
 	netShares: bigint;
 }) {
 	const feeShares = args.grossShares - args.netShares;
-	return {
-		payout: args.amount,
-		feeShares: feeShares > 0n ? feeShares : null,
-	};
+	return feeShares > 0n ? feeShares : null;
 }

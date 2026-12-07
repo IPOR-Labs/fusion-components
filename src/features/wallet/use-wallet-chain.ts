@@ -11,7 +11,6 @@ export function useWalletChain() {
 	const { switchChain, isPending } = useSwitchChain();
 
 	return {
-		isConnected,
 		wrongNetwork: isWrongNetwork(isConnected, chainId, vault.chainId),
 		switching: isPending,
 		switchToVaultChain: () => switchChain({ chainId: vault.chainId }),

@@ -66,9 +66,5 @@ export function useContractWrite(options?: {
 		}
 	};
 
-	return {
-		state,
-		write,
-		reset: () => setState({ status: "idle" }),
-	};
+	return { state, write };
 }

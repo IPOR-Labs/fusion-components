@@ -229,7 +229,6 @@ export function useDepositData(): DepositData {
 						args: [
 							buildZapIn({
 								zap,
-								chainId,
 								asset,
 								vault,
 								receiver: account,

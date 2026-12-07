@@ -41,12 +41,7 @@ import {
 	refuseOffAllowlistChain,
 } from "./spend-limits";
 
-export {
-	RPC_ENV_KEYS,
-	rpcUrls,
-	SUPPORTED_CHAINS,
-	type SupportedChainId,
-} from "../wagmi-config";
+export { SUPPORTED_CHAINS, type SupportedChainId } from "../wagmi-config";
 
 interface AgentTx {
 	method: string;
@@ -190,7 +185,7 @@ function agentConnector() {
 
 			const refusal = refuseAgentSend({
 				chain,
-				callValues: [value],
+				value,
 				limits,
 				spent: readRunSpend(),
 			});

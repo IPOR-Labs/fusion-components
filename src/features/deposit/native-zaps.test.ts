@@ -43,7 +43,6 @@ describe("buildZapIn", () => {
 	const wrap = NATIVE_ZAPS[0] as NativeZap;
 	const stake = NATIVE_ZAPS[1] as NativeZap;
 	const args = {
-		chainId: mainnet.id,
 		vault: VAULT,
 		receiver: USER,
 		amount: 1_000_000n,

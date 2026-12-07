@@ -17,7 +17,7 @@ import type { WithdrawData } from "./withdraw-context";
 import {
 	findMaxInstantWithdraw,
 	hasOpenRequest,
-	instantWithdrawSummary,
+	instantFeeShares,
 } from "./withdraw-step";
 
 /** Reads what the withdraw form needs and returns its actions. Position,
@@ -115,11 +115,10 @@ export function useWithdrawData(): WithdrawData {
 		amount !== undefined &&
 		amountShares.data !== undefined &&
 		grossShares.data !== undefined
-			? instantWithdrawSummary({
-					amount,
+			? instantFeeShares({
 					grossShares: grossShares.data,
 					netShares: amountShares.data,
-				}).feeShares
+				})
 			: null;
 	const feeValue = useReadContract({
 		chainId,
