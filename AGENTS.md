@@ -55,6 +55,7 @@ Follow this order. Each step names the feature folder to copy (D17: copy folders
 - A request is claimable only after the curator released funds: `getLastReleaseFundsTimestamp()` must be greater than `endWithdrawWindowTimestamp − withdrawWindowInSeconds`. Before that the claim reverts, so show "Waiting for release" (`claim`).
 - The user's lock time is `getAccountLockTime(account)` on the access manager. It is last deposit plus the redemption delay and is checked on `withdraw` and `redeem`, not on `redeemFromRequest` or `requestShares` (`gates`).
 - Revoke before approve: some tokens (USDT on Ethereum) revert when `approve` changes a non-zero allowance to another non-zero value. Approve 0 first, for each token in `REVOKE_FIRST_TOKENS` (`deposit`).
+- The native zap deposits from its own address, so on a private vault offer it only when the zap holds the deposit role: `hasRole(depositRole, zap)` (`zapCanDeposit` in `deposit`).
 - Simulate before every write: `useContractWrite` runs `simulateContract` with `fusionErrorsAbi`, so a revert is decoded before the wallet opens. Never call `writeContract` directly.
 - The position value moves with the share price. Label it "Current value", never "Deposited".
 - Render error messages as text, never as HTML.

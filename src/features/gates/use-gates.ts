@@ -17,6 +17,7 @@ import { accessManagerAbi } from "../../abi/access-manager.abi";
 import { externalStateExecutorAbi } from "../../abi/external-state-executor.abi";
 import { plasmaVaultAbi } from "../../abi/plasma-vault.abi";
 import { universalReaderPrehooksInfoAbi } from "../../abi/universal-reader-prehooks-info.abi";
+import { isRevert } from "../errors/decode-tx-error";
 import { useVault } from "../vault-input/vault-context";
 import {
 	EXTERNAL_STATE_SLOTS,
@@ -39,36 +40,42 @@ import {
 export type GatesData =
 	| { status: "loading" }
 	| { status: "error"; retry: () => void }
-	| { status: "ready"; gates: Gates };
+	| {
+			status: "ready";
+			gates: Gates;
+			depositRole: bigint;
+			/** `hasRole(depositRole, zap)`; false when no zap is given or the vault is public. */
+			zapHasRole: boolean;
+	  };
 
 /** Reads every gate of the current vault and account in two multicall rounds,
  *  plus the deposit role check on a private vault and the External State
- *  market only when the vault registers its pre-hook. */
-export function useGates(): GatesData {
+ *  market only when the vault registers its pre-hook. With `zap`, the private
+ *  vault's role check also asks whether that contract holds the deposit role. */
+export function useGates(zap?: Address): GatesData {
 	const { chainId, address: vault } = useVault();
 	const { address: account } = useAccount();
 	const user = account ?? zeroAddress;
 
-	// Round 1: the access manager address and the vault's pre-hooks.
-	const vaultReads = useReadContracts({
-		allowFailure: false,
-		contracts: [
-			{
-				chainId,
-				address: vault,
-				abi: plasmaVaultAbi,
-				functionName: "getAccessManagerAddress",
-			},
-			{
-				chainId,
-				address: PREHOOKS_READER_ADDRESSES[chainId],
-				abi: universalReaderPrehooksInfoAbi,
-				functionName: "getPreHooksInfo",
-				args: [vault],
-			},
-		],
+	// Round 1: the access manager address and the vault's pre-hooks, as two
+	// reads so the pre-hooks read can fail alone (batching keeps one multicall).
+	const accessManagerRead = useReadContract({
+		chainId,
+		address: vault,
+		abi: plasmaVaultAbi,
+		functionName: "getAccessManagerAddress",
 	});
-	const [accessManager, prehooks] = vaultReads.data ?? [];
+	const prehooksRead = useReadContract({
+		chainId,
+		address: PREHOOKS_READER_ADDRESSES[chainId],
+		abi: universalReaderPrehooksInfoAbi,
+		functionName: "getPreHooksInfo",
+		args: [vault],
+	});
+	const accessManager = accessManagerRead.data;
+	// The reader reverts on older vaults without pre-hooks: no pre-hook gate.
+	const noPrehooks = isRevert(prehooksRead.error);
+	const prehooks = noPrehooks ? [] : prehooksRead.data;
 
 	// Round 2: the access manager's gates for this vault and account.
 	const manager = {
@@ -99,11 +106,15 @@ export function useGates(): GatesData {
 	);
 	const isPrivate = depositRole !== undefined && depositRole !== PUBLIC_ROLE;
 
-	// Round 3, private vaults only: does the account hold the deposit role.
-	const roleRead = useReadContract({
-		...manager,
-		functionName: "hasRole",
-		args: [depositRole ?? PUBLIC_ROLE, user],
+	// Round 3, private vaults only: do the account and the zap hold the deposit role.
+	const role = depositRole ?? PUBLIC_ROLE;
+	const roleRead = useReadContracts({
+		allowFailure: false,
+		contracts: [
+			{ ...manager, functionName: "hasRole", args: [role, user] },
+			// Without a zap this asks about the zero address: one more call in the same multicall, always false.
+			{ ...manager, functionName: "hasRole", args: [role, zap ?? zeroAddress] },
+		],
 		query: { enabled: isPrivate },
 	});
 
@@ -120,7 +131,13 @@ export function useGates(): GatesData {
 		enabled: usesExternalState && client !== undefined,
 	});
 
-	const queries = [vaultReads, accessReads, roleRead, externalState];
+	const queries = [
+		accessManagerRead,
+		...(noPrehooks ? [] : [prehooksRead]),
+		accessReads,
+		roleRead,
+		externalState,
+	];
 	const failed = queries.filter((query) => query.isError);
 	const firstError = failed[0]?.error;
 
@@ -149,11 +166,13 @@ export function useGates(): GatesData {
 	const [, accountLockTime, closed] = accessReads.data;
 	return {
 		status: "ready",
+		depositRole,
+		zapHasRole: roleRead.data?.[1]?.[0] ?? false,
 		gates: getGates({
 			chainId,
 			depositRole,
 			// getGates ignores it on a public vault.
-			whitelisted: roleRead.data?.[0] ?? false,
+			whitelisted: roleRead.data?.[0]?.[0] ?? false,
 			lockTime: accountLockTime,
 			now: BigInt(Math.floor(Date.now() / 1000)),
 			closed,

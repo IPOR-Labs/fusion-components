@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import {
+	type Address,
 	erc20Abi,
 	getAddress,
+	type Hex,
 	isAddressEqual,
 	maxUint256,
 	slice,
@@ -12,6 +14,7 @@ import { feeAccountAbi } from "../../abi/fee-account.abi";
 import { feeManagerAbi } from "../../abi/fee-manager.abi";
 import { plasmaVaultAbi } from "../../abi/plasma-vault.abi";
 import { withdrawManagerAbi } from "../../abi/withdraw-manager.abi";
+import { isRevert } from "../errors/decode-tx-error";
 import { useVault } from "../vault-input/vault-context";
 import type { OverviewData } from "./overview-context";
 
@@ -19,6 +22,25 @@ import type { OverviewData } from "./overview-context";
 // The vault has no getter for its WithdrawManager, so the app reads the slot.
 const WITHDRAW_MANAGER_SLOT =
 	"0x465d2ff0062318fe6f4c7e9ac78cfcd70bc86a1d992722875ef83a9770513100";
+// PlasmaVaultStorageLib.WITHDRAW_MANAGER_LEGACY_SLOT (:738), used by vaults deployed before the slot fix.
+const WITHDRAW_MANAGER_LEGACY_SLOT =
+	"0xb37e8684757599da669b8aea811ee2b3693b2582d2c730fab3f4965fa2ec3e11";
+
+/** The WithdrawManager from the current slot, else the legacy one, as
+ *  `getWithdrawManagerAddressWithLegacyFallback` does. `null` when both are
+ *  zero, `undefined` while a slot is loading. */
+export function withdrawManagerFromSlots(
+	current: Hex | undefined,
+	legacy: Hex | undefined,
+): Address | null | undefined {
+	if (current === undefined || legacy === undefined) return undefined;
+	for (const value of [current, legacy]) {
+		if (value === "0x") continue;
+		const address = getAddress(slice(value, 12));
+		if (!isAddressEqual(address, zeroAddress)) return address;
+	}
+	return null;
+}
 
 /** Reads the overview in three dependent rounds. The client's multicall
  *  batching sends each round's reads as one multicall3 call. */
@@ -39,13 +61,15 @@ export function useOverviewData(): OverviewData {
 		],
 	});
 	const slot = useStorageAt({ chainId, address, slot: WITHDRAW_MANAGER_SLOT });
+	const legacySlot = useStorageAt({
+		chainId,
+		address,
+		slot: WITHDRAW_MANAGER_LEGACY_SLOT,
+	});
 
 	const [name, decimals, asset, totalSupply, cap, feeData] =
 		vaultReads.data ?? [];
-	const withdrawManager =
-		slot.data && slot.data !== "0x"
-			? getAddress(slice(slot.data, 12))
-			: undefined;
+	const withdrawManager = withdrawManagerFromSlots(slot.data, legacySlot.data);
 	const feeAccount = feeData?.feeAccount;
 	const hasCap = cap !== undefined && cap !== maxUint256;
 
@@ -69,21 +93,19 @@ export function useOverviewData(): OverviewData {
 		args: [cap ?? 0n],
 		query: { enabled: hasCap },
 	});
-	const hasWithdrawManager =
-		withdrawManager !== undefined &&
-		!isAddressEqual(withdrawManager, zeroAddress);
+	const hasWithdrawManager = withdrawManager != null;
 	const withdrawManagerReads = useReadContracts({
 		allowFailure: false,
 		contracts: [
 			{
 				chainId,
-				address: withdrawManager,
+				address: withdrawManager ?? undefined,
 				abi: withdrawManagerAbi,
 				functionName: "getWithdrawFee",
 			},
 			{
 				chainId,
-				address: withdrawManager,
+				address: withdrawManager ?? undefined,
 				abi: withdrawManagerAbi,
 				functionName: "getRequestFee",
 			},
@@ -108,15 +130,18 @@ export function useOverviewData(): OverviewData {
 		functionName: "getDepositFee",
 		query: { enabled: feeManager.data !== undefined },
 	});
+	// Older vaults predate the deposit fee: their fee account is a plain
+	// account, so a revert in either read means no deposit fee.
+	const noDepositFee = isRevert(feeManager.error) || isRevert(depositFee.error);
 
 	const queries = [
 		vaultReads,
 		slot,
+		legacySlot,
 		assetReads,
 		capAssets,
 		withdrawManagerReads,
-		feeManager,
-		depositFee,
+		...(noDepositFee ? [] : [feeManager, depositFee]),
 	];
 	const failed = queries.filter((query) => query.isError);
 	const firstError = failed[0]?.error;
@@ -145,6 +170,7 @@ export function useOverviewData(): OverviewData {
 		(hasCap && capAssets.data === undefined) ||
 		(hasWithdrawManager && withdrawManagerReads.data === undefined) ||
 		(hasFeeAccount &&
+			!noDepositFee &&
 			(feeManager.data === undefined || depositFee.data === undefined))
 	) {
 		return { status: "loading" };
@@ -160,15 +186,15 @@ export function useOverviewData(): OverviewData {
 			assetDecimals,
 			shareDecimals: decimals,
 			units: { assetDecimals, assetSymbol, shareDecimals: decimals },
-			feeManager: feeManager.data ?? null,
+			feeManager: noDepositFee ? null : (feeManager.data ?? null),
 			sharePrice,
 			totalSupply,
 			cap:
 				hasCap && cap !== undefined && capAssets.data !== undefined
 					? { shares: cap, assets: capAssets.data }
 					: null,
-			depositFee: depositFee.data ?? 0n,
-			withdrawManager: hasWithdrawManager ? withdrawManager : null,
+			depositFee: noDepositFee ? 0n : (depositFee.data ?? 0n),
+			withdrawManager,
 			withdrawFee: withdrawManagerReads.data?.[0] ?? null,
 			requestFee: withdrawManagerReads.data?.[1] ?? null,
 		},

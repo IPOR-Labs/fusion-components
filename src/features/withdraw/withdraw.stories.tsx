@@ -248,6 +248,7 @@ export const AboveBalance: Story = {
 		await expect(
 			canvas.getByText("The amount is above your current value."),
 		).toBeVisible();
+		await expect(canvas.queryByText("You receive")).toBeNull();
 		await expect(
 			canvas.getByRole("button", { name: "Withdraw" }),
 		).toBeEnabled();

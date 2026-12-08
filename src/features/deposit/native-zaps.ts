@@ -18,6 +18,7 @@ import {
 	robinhood,
 	unichain,
 } from "viem/chains";
+import { PUBLIC_ROLE } from "../gates/gates";
 
 export const ZAP_IN_NATIVE_TOKEN_ADDRESS: Partial<Record<number, Address>> = {
 	[mainnet.id]: "0x677251190C0cCcC6E7e71C385B3EA660Dfd89c00",
@@ -116,6 +117,12 @@ export function pickNativeZaps(chainId: number, asset: Address) {
 		const out = zap.tokenOut[chainId];
 		return out !== undefined && isAddressEqual(out, asset);
 	});
+}
+
+/** `zapIn` calls the vault's `deposit` from the zap contract, so on a private
+ *  vault the zap itself needs the deposit role. */
+export function zapCanDeposit(depositRole: bigint, zapHasRole: boolean) {
+	return depositRole === PUBLIC_ROLE || zapHasRole;
 }
 
 /** Gas kept for the `zapIn` transaction when Max pays with the native token. */

@@ -28,6 +28,7 @@ const FORM: DepositForm = {
 		symbol: "USDC",
 		decimals: 6,
 	},
+	vaultSymbol: "USDC",
 	native: null,
 	balance: 1_000_000000n,
 	max: 1_000_000000n,
@@ -186,6 +187,7 @@ export const NeedsRevoke: Story = {
 		data: ready({
 			chainId: mainnet.id,
 			asset: { address: USDT_MAINNET, symbol: "USDT", decimals: 6 },
+			vaultSymbol: "USDT",
 			allowance: 100_000000n,
 		}),
 	},
@@ -415,6 +417,7 @@ const WETH_FORM: Partial<DepositForm> = {
 		symbol: "WETH",
 		decimals: 18,
 	},
+	vaultSymbol: "WETH",
 	balance: 2n * 10n ** 18n,
 	max: 2n * 10n ** 18n,
 	maxDeposit: 100n * 10n ** 18n,
@@ -454,13 +457,30 @@ export const NativeZapNotOffered: Story = {
 	},
 };
 
+/** A private WETH vault whose zap contract lacks the deposit role: `zapIn`
+ *  would revert, so `useDepositData` sets no native option. */
+export const NativeZapNotOfferedOnPrivateVault: Story = {
+	args: { data: ready(WETH_FORM) },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("Amount (WETH)")).toBeVisible();
+		await expect(
+			canvas.queryByRole("checkbox", { name: "Pay with ETH" }),
+		).toBeNull();
+	},
+};
+
+// 1 ETH at a 0.1% fee: the zap wraps it, so the fee and net deposit are WETH.
 export const NativeZapSelected: Story = {
-	args: { data: ready(ETH_FORM) },
+	args: {
+		data: ready({ ...ETH_FORM, feeRate: 10n ** 15n, feeAssets: 10n ** 15n }),
+	},
 	play: async ({ args, canvas, userEvent }) => {
 		await expect(
 			canvas.getByRole("checkbox", { name: "Pay with ETH" }),
 		).toBeChecked();
 		await expect(canvas.getByText("Amount (ETH)")).toBeVisible();
+		await expect(canvas.getByText("0.001 WETH")).toBeVisible();
+		await expect(canvas.getByText("0.999 WETH")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
 		await expect(formOf(args.data).deposit).toHaveBeenCalled();
 	},

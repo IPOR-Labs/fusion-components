@@ -104,6 +104,11 @@ const isNetworkError = (error: unknown) =>
 	error instanceof TimeoutError ||
 	error instanceof WebSocketRequestError;
 
+/** True when a read reverted on chain, false when the request itself failed. */
+export const isRevert = (error: unknown) =>
+	error instanceof BaseError &&
+	error.walk((e) => e instanceof ContractFunctionRevertedError) !== null;
+
 /** Turns any error a simulate, write or receipt wait throws into one plain
  *  sentence. Render it as text; log the raw error to the console. */
 export function decodeTxError(error: unknown, units?: ErrorUnits): string {

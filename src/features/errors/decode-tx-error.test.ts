@@ -11,7 +11,7 @@ import {
 } from "viem";
 import { describe, expect, it } from "vitest";
 import { fusionErrorsAbi } from "../../abi/errors.abi";
-import { decodeTxError, ERROR_MESSAGES } from "./decode-tx-error";
+import { decodeTxError, ERROR_MESSAGES, isRevert } from "./decode-tx-error";
 
 const ACCOUNT = "0x1111111111111111111111111111111111111111";
 const UNITS = { assetDecimals: 6, assetSymbol: "USDC", shareDecimals: 8 };
@@ -241,5 +241,24 @@ describe("decodeTxError", () => {
 		expect(decodeTxError(new Error("boom"))).toBe(
 			"Transaction failed. See the console for details.",
 		);
+	});
+});
+
+describe("isRevert", () => {
+	// Shapes seen on Ethereum for the older vault 0xabab…3e3e (issue 50).
+	it("is true for a fee account's FEE_MANAGER revert without data", () => {
+		expect(isRevert(revert("0x"))).toBe(true);
+	});
+
+	it("is true for a prehooks reader revert with an unknown selector", () => {
+		expect(isRevert(revert("0x1425ea42"))).toBe(true);
+	});
+
+	it("is false for a network error, a plain error and no error", () => {
+		expect(isRevert(new HttpRequestError({ url: "https://rpc.example" }))).toBe(
+			false,
+		);
+		expect(isRevert(new Error("boom"))).toBe(false);
+		expect(isRevert(null)).toBe(false);
 	});
 });

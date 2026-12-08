@@ -1,5 +1,6 @@
 import { base, mainnet } from "viem/chains";
 import { describe, expect, it } from "vitest";
+import { PUBLIC_ROLE, WHITELIST_ROLE } from "../gates/gates";
 import {
 	buildZapIn,
 	NATIVE_ZAPS,
@@ -7,6 +8,7 @@ import {
 	nativeMax,
 	pickNativeZaps,
 	ZAP_IN_GAS_LIMIT,
+	zapCanDeposit,
 } from "./native-zaps";
 
 const WETH_MAINNET = "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2";
@@ -14,6 +16,20 @@ const STETH = "0xae7ab96520DE3A18E5e111B5EaAb095312D7fE84";
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const VAULT = "0x1111111111111111111111111111111111111111";
 const USER = "0x2222222222222222222222222222222222222222";
+
+describe("zapCanDeposit", () => {
+	it("offers the zap when the deposit role is public", () => {
+		expect(zapCanDeposit(PUBLIC_ROLE, false)).toBe(true);
+	});
+
+	it("offers the zap on a private vault when the zap holds the role", () => {
+		expect(zapCanDeposit(WHITELIST_ROLE, true)).toBe(true);
+	});
+
+	it("does not offer the zap on a private vault when the zap lacks the role", () => {
+		expect(zapCanDeposit(WHITELIST_ROLE, false)).toBe(false);
+	});
+});
 
 describe("pickNativeZaps", () => {
 	it("example: a WETH vault on Ethereum offers the wrap zap", () => {

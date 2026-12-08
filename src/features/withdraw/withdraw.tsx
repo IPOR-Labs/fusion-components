@@ -89,8 +89,12 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 	// A request and `redeem` take the fee out of the amount; an instant
 	// `withdraw` pays the amount and burns the fee as extra shares (D48).
 	const feeFromAmount = requesting || step.kind === "redeem";
+	// No payout next to a reason that blocks the amount (F4).
+	const blocked =
+		form.amountInvalid ||
+		!["redeem", "withdraw", "request", "instant-gated"].includes(step.kind);
 	const summary =
-		form.amount !== undefined && form.amount > 0n
+		!blocked && form.amount !== undefined && form.amount > 0n
 			? feeFromAmount
 				? amountMinusFee(form.amount, feeRate)
 				: { fee: null, payout: form.amount }

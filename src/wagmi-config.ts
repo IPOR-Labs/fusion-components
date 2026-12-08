@@ -64,17 +64,23 @@ export function rpcUrls(alchemyKey: string | undefined) {
 	) as Record<SupportedChainId, string | undefined>;
 }
 
+/** WalletConnect only with a project id: without one its SDK calls
+ *  web3modal and walletconnect.org on every load and gets 4xx back. */
+export function connectors(walletConnectProjectId: string | undefined) {
+	return [
+		injected(),
+		...(walletConnectProjectId
+			? [walletConnect({ projectId: walletConnectProjectId })]
+			: []),
+		safe(),
+	];
+}
+
 const urls = rpcUrls(import.meta.env.VITE_ALCHEMY_API_KEY);
 
 export const config = createConfig({
 	chains: SUPPORTED_CHAINS,
-	connectors: [
-		injected(),
-		walletConnect({
-			projectId: import.meta.env.VITE_WALLETCONNECT_PROJECT_ID ?? "",
-		}),
-		safe(),
-	],
+	connectors: connectors(import.meta.env.VITE_WALLETCONNECT_PROJECT_ID),
 	transports: Object.fromEntries(
 		SUPPORTED_CHAINS.map((chain) => [chain.id, http(urls[chain.id])]),
 	) as Record<SupportedChainId, ReturnType<typeof http>>,

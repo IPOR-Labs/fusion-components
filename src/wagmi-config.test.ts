@@ -1,14 +1,30 @@
+import { http } from "viem";
 import { base, katana, mainnet } from "viem/chains";
 import { describe, expect, it } from "vitest";
-import { config, rpcUrls, SUPPORTED_CHAINS } from "./wagmi-config";
+import { createConfig } from "wagmi";
+import { connectors, rpcUrls, SUPPORTED_CHAINS } from "./wagmi-config";
 
-describe("config connectors", () => {
-	it("registers exactly injected, WalletConnect and Safe", () => {
-		expect(config.connectors.map((c) => c.id).sort()).toEqual([
+// A connector's type is set when createConfig sets it up, not on the factory.
+function connectorTypes(projectId: string | undefined) {
+	return createConfig({
+		chains: [mainnet],
+		connectors: connectors(projectId),
+		transports: { [mainnet.id]: http() },
+	}).connectors.map((c) => c.type);
+}
+
+describe("connectors", () => {
+	it("adds WalletConnect when the project id is set", () => {
+		expect(connectorTypes("abc")).toEqual([
 			"injected",
-			"safe",
 			"walletConnect",
+			"safe",
 		]);
+	});
+
+	it("leaves WalletConnect out without a project id", () => {
+		expect(connectorTypes("")).toEqual(["injected", "safe"]);
+		expect(connectorTypes(undefined)).toEqual(["injected", "safe"]);
 	});
 });
 

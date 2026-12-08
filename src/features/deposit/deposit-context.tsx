@@ -7,6 +7,9 @@ export interface DepositForm {
 	chainId: number;
 	/** The token the user pays with: the vault asset, or the native token when `native.selected`. */
 	asset: { address: Address; symbol: string; decimals: number };
+	/** The vault asset's symbol: the fee and net deposit are in it, also when
+	 *  paying with the native token. */
+	vaultSymbol: string;
 	/** The native token option; null when no zap turns it into the vault asset. */
 	native: {
 		symbol: string;

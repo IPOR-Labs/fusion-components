@@ -25,6 +25,7 @@ import {
 	nativeMax,
 	pickNativeZaps,
 	ZAP_IN_NATIVE_TOKEN_ADDRESS,
+	zapCanDeposit,
 } from "./native-zaps";
 
 /** Reads what the deposit form needs and returns its actions. The overview
@@ -34,7 +35,8 @@ export function useDepositData(): DepositData {
 	const { address: account } = useAccount();
 	const { wrongNetwork } = useWalletChain();
 	const overviewData = useOverviewData();
-	const gatesData = useGates();
+	const zapInAddress = ZAP_IN_NATIVE_TOKEN_ADDRESS[chainId];
+	const gatesData = useGates(zapInAddress);
 	const [amountText, setAmountText] = useState("");
 	const [payNative, setPayNative] = useState(false);
 	const nativeCurrency = useConfig().chains.find(
@@ -44,9 +46,12 @@ export function useDepositData(): DepositData {
 	const overview =
 		overviewData.status === "ready" ? overviewData.overview : undefined;
 	const zap = overview ? pickNativeZaps(chainId, overview.asset)[0] : undefined;
-	const zapInAddress = ZAP_IN_NATIVE_TOKEN_ADDRESS[chainId];
 	const native =
-		zap && zapInAddress && nativeCurrency
+		zap &&
+		zapInAddress &&
+		nativeCurrency &&
+		gatesData.status === "ready" &&
+		zapCanDeposit(gatesData.depositRole, gatesData.zapHasRole)
 			? { symbol: nativeCurrency.symbol, decimals: nativeCurrency.decimals }
 			: undefined;
 	const useNative = payNative && native !== undefined;
@@ -195,6 +200,7 @@ export function useDepositData(): DepositData {
 					symbol: overview.assetSymbol,
 					decimals: overview.assetDecimals,
 				},
+		vaultSymbol: overview.assetSymbol,
 		native: native
 			? {
 					symbol: native.symbol,

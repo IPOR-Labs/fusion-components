@@ -60,6 +60,9 @@ function DepositFormView({ form }: { form: DepositForm }) {
 	const { asset } = form;
 	const amount = (value: bigint) =>
 		`${formatAmount(value, asset.decimals)} ${asset.symbol}`;
+	// A native zap wraps 1:1, so the decimals match and only the symbol differs.
+	const vaultAmount = (value: bigint) =>
+		`${formatAmount(value, asset.decimals)} ${form.vaultSymbol}`;
 
 	const step = getDepositStep({
 		chainId: form.chainId,
@@ -162,12 +165,14 @@ function DepositFormView({ form }: { form: DepositForm }) {
 								Onboarding contribution ({formatFee(form.feeRate)})
 							</dt>
 							<dd className="text-right tabular-nums">
-								{amount(summary.contribution)}
+								{vaultAmount(summary.contribution)}
 							</dd>
 						</>
 					)}
 					<dt className="text-text-muted">Net deposit</dt>
-					<dd className="text-right tabular-nums">{amount(summary.net)}</dd>
+					<dd className="text-right tabular-nums">
+						{vaultAmount(summary.net)}
+					</dd>
 				</dl>
 			)}
 
