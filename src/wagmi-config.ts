@@ -32,48 +32,39 @@ export const SUPPORTED_CHAINS = [
 
 export type SupportedChainId = (typeof SUPPORTED_CHAINS)[number]["id"];
 
-export const RPC_ENV_KEYS = {
-	[mainnet.id]: "VITE_RPC_URL_ETHEREUM_MAINNET",
-	[arbitrum.id]: "VITE_RPC_URL_ARBITRUM_MAINNET",
-	[base.id]: "VITE_RPC_URL_BASE_MAINNET",
-	[unichain.id]: "VITE_RPC_URL_UNICHAIN",
-	[ink.id]: "VITE_RPC_URL_INK",
-	[plasma.id]: "VITE_RPC_URL_PLASMA",
-	[avalanche.id]: "VITE_RPC_URL_AVALANCHE",
-	[katana.id]: "VITE_RPC_URL_KATANA",
-	[monad.id]: "VITE_RPC_URL_MONAD",
-	[hyperEvm.id]: "VITE_RPC_URL_HYPEREVM",
-	[robinhood.id]: "VITE_RPC_URL_ROBINHOOD",
-} as const satisfies Record<SupportedChainId, string>;
+// Alchemy network subdomains, from ipor-webapp's chain configs. Katana has no
+// Alchemy endpoint, so it uses viem's public RPC.
+export const ALCHEMY_NETWORKS = {
+	[mainnet.id]: "eth-mainnet",
+	[arbitrum.id]: "arb-mainnet",
+	[base.id]: "base-mainnet",
+	[unichain.id]: "unichain-mainnet",
+	[ink.id]: "ink-mainnet",
+	[plasma.id]: "plasma-mainnet",
+	[avalanche.id]: "avax-mainnet",
+	[katana.id]: undefined,
+	[monad.id]: "monad-mainnet",
+	[hyperEvm.id]: "hyperliquid-mainnet",
+	[robinhood.id]: "robinhood-mainnet",
+} as const satisfies Record<SupportedChainId, string | undefined>;
 
-// Literal names only: passing the whole env object makes Vite inline every
-// exposed variable, STORYBOOK_TEST_PRIVATE_KEY included in Storybook.
-export const RPC_ENV = {
-	VITE_RPC_URL_ETHEREUM_MAINNET: import.meta.env.VITE_RPC_URL_ETHEREUM_MAINNET,
-	VITE_RPC_URL_ARBITRUM_MAINNET: import.meta.env.VITE_RPC_URL_ARBITRUM_MAINNET,
-	VITE_RPC_URL_BASE_MAINNET: import.meta.env.VITE_RPC_URL_BASE_MAINNET,
-	VITE_RPC_URL_UNICHAIN: import.meta.env.VITE_RPC_URL_UNICHAIN,
-	VITE_RPC_URL_INK: import.meta.env.VITE_RPC_URL_INK,
-	VITE_RPC_URL_PLASMA: import.meta.env.VITE_RPC_URL_PLASMA,
-	VITE_RPC_URL_AVALANCHE: import.meta.env.VITE_RPC_URL_AVALANCHE,
-	VITE_RPC_URL_KATANA: import.meta.env.VITE_RPC_URL_KATANA,
-	VITE_RPC_URL_MONAD: import.meta.env.VITE_RPC_URL_MONAD,
-	VITE_RPC_URL_HYPEREVM: import.meta.env.VITE_RPC_URL_HYPEREVM,
-	VITE_RPC_URL_ROBINHOOD: import.meta.env.VITE_RPC_URL_ROBINHOOD,
-} satisfies Record<(typeof RPC_ENV_KEYS)[SupportedChainId], string | undefined>;
-
-/** Each chain's RPC URL from `.env`. An empty value is undefined, and viem's
- *  `http()` then uses the chain's public RPC. */
-export function rpcUrls(env: Record<string, string | undefined>) {
+/** Each chain's Alchemy URL for one API key. No key, or a chain Alchemy does
+ *  not serve, is undefined, and viem's `http()` then uses the chain's public RPC. */
+export function rpcUrls(alchemyKey: string | undefined) {
 	return Object.fromEntries(
-		SUPPORTED_CHAINS.map((chain) => [
-			chain.id,
-			env[RPC_ENV_KEYS[chain.id]] || undefined,
-		]),
+		SUPPORTED_CHAINS.map((chain) => {
+			const network = ALCHEMY_NETWORKS[chain.id];
+			return [
+				chain.id,
+				alchemyKey && network
+					? `https://${network}.g.alchemy.com/v2/${alchemyKey}`
+					: undefined,
+			];
+		}),
 	) as Record<SupportedChainId, string | undefined>;
 }
 
-const urls = rpcUrls(RPC_ENV);
+const urls = rpcUrls(import.meta.env.VITE_ALCHEMY_API_KEY);
 
 export const config = createConfig({
 	chains: SUPPORTED_CHAINS,

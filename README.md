@@ -8,7 +8,7 @@ Requires Node 22+ and pnpm (`corepack enable`).
 
 ```sh
 pnpm install
-cp .env.example .env   # fill the RPC URL of each chain you use
+cp .env.example .env   # fill VITE_ALCHEMY_API_KEY
 pnpm dev
 ```
 

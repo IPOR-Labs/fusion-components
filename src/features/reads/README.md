@@ -10,4 +10,4 @@ How every feature reads the chain.
 - States: none (no UI).
 - Exports: `isScopedQuery` (the query filter), `useScopedRefetch`.
 - Needs: TanStack Query, viem.
-- RPC: each chain's URL comes from `.env` (`VITE_RPC_URL_*`). A chain left empty uses viem's public RPC for it, which is rate limited.
+- RPC: every chain's Alchemy URL is built from one key in `.env` (`VITE_ALCHEMY_API_KEY`, see `src/wagmi-config.ts`). Without a key, and on Katana, viem's public RPC is used, which is rate limited.
