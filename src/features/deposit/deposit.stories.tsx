@@ -128,6 +128,7 @@ export const EnterAmount: Story = {
 	args: { data: ready({ amountText: "", amount: undefined }) },
 	play: async ({ args, canvas, userEvent }) => {
 		await expect(canvas.getByText("Enter an amount to deposit.")).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Deposit" })).toBeEnabled();
 		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
 		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 		await expect(formOf(args.data).approve).not.toHaveBeenCalled();
@@ -166,6 +167,7 @@ export const AboveBalance: Story = {
 		await expect(
 			canvas.getByText("The amount is above your USDC balance."),
 		).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Deposit" })).toBeEnabled();
 		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
 		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
@@ -284,6 +286,46 @@ export const ApproveThenDeposit: Story = {
 	},
 };
 
+/** Approve keeps the amount for the deposit; a confirmed deposit clears it
+ *  and keeps "Transaction confirmed." until the user types. */
+export const ClearsAmountAfterDeposit: Story = {
+	render: (args) => {
+		const form = formOf(args.data);
+		const [allowance, setAllowance] = useState(0n);
+		const [amountText, setAmountText] = useState("250");
+		const [tx, setTx] = useState<DepositForm["tx"]>({ status: "idle" });
+		const confirm = () => setTx({ status: "success", hash: HASH, safe: false });
+		return (
+			<DepositContext
+				value={{
+					...form,
+					allowance,
+					amountText,
+					amount: amountText === "" ? undefined : form.amount,
+					setAmountText,
+					tx,
+					approve: () => {
+						setAllowance(form.amount ?? 0n);
+						confirm();
+					},
+					deposit: confirm,
+				}}
+			>
+				<DepositView />
+			</DepositContext>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		const input = canvas.getByLabelText(/Amount/);
+		await userEvent.click(canvas.getByRole("button", { name: "Approve USDC" }));
+		await expect(canvas.getByText("Transaction confirmed.")).toBeVisible();
+		await expect(input).toHaveValue("250");
+		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
+		await expect(input).toHaveValue("");
+		await expect(canvas.getByText("Transaction confirmed.")).toBeVisible();
+	},
+};
+
 export const FeeShown: Story = {
 	args: {
 		data: ready({
@@ -309,6 +351,7 @@ export const AboveCap: Story = {
 				"The amount is above the vault's supply cap. You can deposit up to 100 USDC.",
 			),
 		).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "Deposit" })).toBeEnabled();
 		await userEvent.click(canvas.getByRole("button", { name: "Deposit" }));
 		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
@@ -339,10 +382,13 @@ export const Success: Story = {
 			tx: { status: "success", hash: HASH, safe: false },
 		}),
 	},
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			"Transaction confirmed.",
 		);
+		// A new amount hides the old result.
+		await userEvent.type(canvas.getByLabelText(/Amount/), "1");
+		await expect(canvas.queryByText("Transaction confirmed.")).toBeNull();
 	},
 };
 

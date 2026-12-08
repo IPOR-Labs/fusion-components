@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
+import type { Gates } from "../gates/gates";
 import { OverviewView } from "./overview";
 import {
 	OverviewContext,
@@ -30,10 +31,10 @@ const meta = {
 	args: { data: { status: "loading" } as OverviewData },
 	render: (args) => (
 		<OverviewContext value={args.data}>
-			<OverviewView />
+			<OverviewView gates={args.gates} />
 		</OverviewContext>
 	),
-} satisfies Meta<{ data: OverviewData }>;
+} satisfies Meta<{ data: OverviewData; gates?: Gates }>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -56,9 +57,38 @@ export const Loaded: Story = {
 			"value",
 			String(LOADED.totalSupply),
 		);
+		// 712,000 shares at 1.0523 USDC.
+		await expect(canvas.getByText("749,237.6 / 1,000,000 USDC")).toBeVisible();
+		await expect(canvas.queryByRole("heading", { name: "Gates" })).toBeNull();
 		await expect(canvas.getByText("0.1%")).toBeVisible();
 		await expect(canvas.getByText("0.05%")).toBeVisible();
 		await expect(canvas.getByText("1%")).toBeVisible();
+	},
+};
+
+// 2027-01-15 12:00 UTC.
+const LOCKED = { kind: "locked", unlockTime: 1_800_014_400n } as const;
+
+export const Gated: Story = {
+	args: {
+		data: { status: "ready", overview: LOADED },
+		gates: {
+			deposit: { kind: "not-whitelisted" },
+			withdraw: LOCKED,
+			redeem: LOCKED,
+			request: null,
+			claim: null,
+		},
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("heading", { name: "Gates" })).toBeVisible();
+		const notes = canvas.getAllByRole("note");
+		await expect(notes).toHaveLength(2);
+		await expect(notes[0]).toHaveTextContent("not on its whitelist");
+		await expect(notes[1]).toHaveTextContent(
+			/locked after your last deposit until .*2027/,
+		);
+		await expect(canvas.getByText("withdraw, redeem")).toBeVisible();
 	},
 };
 

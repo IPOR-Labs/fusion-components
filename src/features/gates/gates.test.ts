@@ -1,5 +1,5 @@
 import { base } from "viem/chains";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getExternalStateStatus } from "./external-state";
 import {
 	ACTION_SELECTORS,
@@ -7,7 +7,9 @@ import {
 	type GateInputs,
 	gateMessage,
 	getGates,
+	onUnlock,
 	PUBLIC_ROLE,
+	UNLOCK_MARGIN_SECONDS,
 	WHITELIST_ROLE,
 } from "./gates";
 import {
@@ -76,9 +78,14 @@ describe("getGates", () => {
 			expect(gates.deposit).toBeNull();
 		});
 
-		it("unlocked at and after the unlock time", () => {
-			expect(getGates({ ...OPEN, lockTime: NOW }).withdraw).toBeNull();
-			expect(getGates({ ...OPEN, lockTime: NOW - 1n }).redeem).toBeNull();
+		it("still locked at the unlock time, unlocked one margin after it", () => {
+			expect(getGates({ ...OPEN, lockTime: NOW }).withdraw).toEqual({
+				kind: "locked",
+				unlockTime: NOW,
+			});
+			const unlocked = NOW - UNLOCK_MARGIN_SECONDS;
+			expect(getGates({ ...OPEN, lockTime: unlocked }).withdraw).toBeNull();
+			expect(getGates({ ...OPEN, lockTime: unlocked - 1n }).redeem).toBeNull();
 		});
 
 		it("never deposited (lock time 0): unlocked", () => {
@@ -255,5 +262,62 @@ describe("formatDuration", () => {
 
 	it("never goes below 0", () => {
 		expect(formatDuration(-5n)).toBe("0s");
+	});
+});
+
+describe("onUnlock", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	const lockTime = NOW + 3_600n;
+	const gatesNow = () =>
+		getGates({ ...OPEN, lockTime, now: BigInt(Math.floor(Date.now() / 1000)) });
+
+	it("keeps the lock at lockTime and fires one margin later, so a rerender drops it", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(Number(lockTime) * 1000);
+		const rerender = vi.fn();
+		onUnlock(lockTime, rerender);
+
+		expect(gatesNow().withdraw).toEqual({
+			kind: "locked",
+			unlockTime: lockTime,
+		});
+		vi.advanceTimersByTime(Number(UNLOCK_MARGIN_SECONDS) * 1000 - 1);
+		expect(rerender).not.toHaveBeenCalled();
+		expect(gatesNow().withdraw).toEqual({
+			kind: "locked",
+			unlockTime: lockTime,
+		});
+		vi.advanceTimersByTime(1);
+		expect(rerender).toHaveBeenCalledTimes(1);
+		expect(gatesNow().withdraw).toBeNull();
+	});
+
+	it("waits past setTimeout's 24.8-day limit without firing early", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(Number(NOW) * 1000);
+		const farLock = NOW + 30n * 86_400n;
+		const rerender = vi.fn();
+		onUnlock(farLock, rerender);
+
+		vi.advanceTimersByTime(25 * 86_400_000);
+		expect(rerender).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(5 * 86_400_000);
+		expect(rerender).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(Number(UNLOCK_MARGIN_SECONDS) * 1000);
+		expect(rerender).toHaveBeenCalledTimes(1);
+	});
+
+	it("schedules nothing for a past lock and clears on cleanup", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(Number(lockTime + UNLOCK_MARGIN_SECONDS) * 1000);
+		const rerender = vi.fn();
+		onUnlock(lockTime, rerender)();
+		vi.setSystemTime(Number(NOW) * 1000);
+		onUnlock(lockTime, rerender)();
+		vi.advanceTimersByTime(3_600_000);
+		expect(rerender).not.toHaveBeenCalled();
 	});
 });

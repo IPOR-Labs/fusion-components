@@ -47,6 +47,12 @@ export const ACTION_SELECTORS = {
 // redeemFromRequest (ipor-fusion contracts/libraries/RedemptionDelayLib.sol).
 const LOCKED_ACTIONS: readonly GateAction[] = ["withdraw", "redeem"];
 
+/** The contract locks while `lockTime > block.timestamp`, and at the clock's
+ *  `lockTime` the latest block can still be older (up to ~12 s on Ethereum).
+ *  Keep the lock one block longer so the gate and a simulation run after it
+ *  agree. */
+export const UNLOCK_MARGIN_SECONDS = 15n;
+
 export interface GateInputs {
 	chainId: SupportedChainId;
 	/** `getTargetFunctionRole(vault, deposit selector)`. */
@@ -96,7 +102,10 @@ export function getGates(inputs: GateInputs): Gates {
 			!inputs.whitelisted
 		)
 			return { kind: "not-whitelisted" };
-		if (LOCKED_ACTIONS.includes(action) && inputs.now < inputs.lockTime)
+		if (
+			LOCKED_ACTIONS.includes(action) &&
+			inputs.now < inputs.lockTime + UNLOCK_MARGIN_SECONDS
+		)
 			return { kind: "locked", unlockTime: inputs.lockTime };
 		return null;
 	};
@@ -108,6 +117,30 @@ export function getGates(inputs: GateInputs): Gates {
 		request: gate("request"),
 		claim: gate("claim"),
 	};
+}
+
+// setTimeout fires at once above 2^31 - 1 ms (24.8 days).
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+/** Calls `callback` once at `lockTime` (unix seconds) plus
+ *  `UNLOCK_MARGIN_SECONDS`, when `getGates` drops the lock, so a view judging
+ *  the lock with the clock rerenders when it ends. Returns the cleanup; a past
+ *  lock schedules nothing. */
+export function onUnlock(lockTime: bigint, callback: () => void): () => void {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const schedule = () => {
+		const delay = Number(lockTime + UNLOCK_MARGIN_SECONDS) * 1000 - Date.now();
+		if (delay <= 0) return;
+		timer = setTimeout(
+			() => {
+				if (delay > MAX_TIMEOUT_MS) schedule();
+				else callback();
+			},
+			Math.min(delay, MAX_TIMEOUT_MS),
+		);
+	};
+	schedule();
+	return () => clearTimeout(timer);
 }
 
 /** "2d 3h 4m" down to minutes, or "45s" under a minute. */

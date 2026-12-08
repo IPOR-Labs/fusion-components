@@ -1,9 +1,10 @@
-import { type FormEvent, useId } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
 import { formatAmount, formatFee } from "../overview/overview";
 import { invalidAmountText } from "../transactions/parse-amount";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
+import type { TransactionState } from "../transactions/use-contract-write";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import {
 	DepositContext,
@@ -70,6 +71,21 @@ function DepositFormView({ form }: { form: DepositForm }) {
 	});
 	const pending = form.tx.status === "pending";
 	const gated = form.gate !== null;
+	// The last result hides once the amount changes; the next write shows again.
+	const [dismissed, setDismissed] = useState<TransactionState>();
+	const setAmountText = (text: string) => {
+		if (!pending) setDismissed(form.tx);
+		form.setAmountText(text);
+	};
+	// A confirmed deposit clears the amount; approve and reset keep it for the
+	// deposit that follows. A Safe proposal has not run yet, so it keeps it too.
+	const [depositFrom, setDepositFrom] = useState<TransactionState>();
+	const { tx, setAmountText: clearText } = form;
+	useEffect(() => {
+		if (!depositFrom || tx === depositFrom || tx.status === "pending") return;
+		setDepositFrom(undefined);
+		if (tx.status === "success" && !tx.safe) clearText("");
+	}, [depositFrom, tx, clearText]);
 	const reason = form.amountInvalid
 		? invalidAmountText(asset.decimals)
 		: reasonText(step, asset.symbol, amount);
@@ -85,8 +101,10 @@ function DepositFormView({ form }: { form: DepositForm }) {
 		if (gated || form.wrongNetwork) return;
 		if (step.kind === "revoke") form.revoke();
 		else if (step.kind === "approve") form.approve();
-		else if (step.kind === "deposit") form.deposit();
-		else document.getElementById(inputId)?.focus();
+		else if (step.kind === "deposit") {
+			setDepositFrom(form.tx);
+			form.deposit();
+		} else document.getElementById(inputId)?.focus();
 	};
 
 	return (
@@ -116,7 +134,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 						autoComplete="off"
 						placeholder="0.0"
 						value={form.amountText}
-						onChange={(event) => form.setAmountText(event.target.value)}
+						onChange={(event) => setAmountText(event.target.value)}
 						aria-describedby={gated || reason ? reasonId : undefined}
 						className="min-h-12 flex-1 rounded border border-border bg-transparent px-3"
 					/>
@@ -124,7 +142,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 						type="button"
 						disabled={form.max === undefined}
 						onClick={() =>
-							form.setAmountText(formatUnits(form.max ?? 0n, asset.decimals))
+							setAmountText(formatUnits(form.max ?? 0n, asset.decimals))
 						}
 						className="rounded border border-border px-3 disabled:opacity-50"
 					>
@@ -175,7 +193,7 @@ function DepositFormView({ form }: { form: DepositForm }) {
 				</button>
 			)}
 
-			<TransactionFeedback state={form.tx} />
+			{form.tx !== dismissed && <TransactionFeedback state={form.tx} />}
 		</form>
 	);
 }

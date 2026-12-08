@@ -1,10 +1,11 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useState } from "react";
 import { formatUnits } from "viem";
 import { GateNotice } from "../gates/gate-notice";
 import { formatDuration } from "../gates/gates";
 import { formatAmount, formatFee } from "../overview/overview";
 import { invalidAmountText } from "../transactions/parse-amount";
 import { TransactionFeedback } from "../transactions/transaction-feedback";
+import type { TransactionState } from "../transactions/use-contract-write";
 import { SwitchChainButton } from "../wallet/switch-chain-button";
 import { useWithdrawData } from "./use-withdraw-data";
 import {
@@ -103,6 +104,23 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 		form.maxInstant < form.value
 			? form.maxInstant
 			: form.value;
+	const maxText = formatUnits(max, asset.decimals);
+
+	// The last result hides once the amount changes; the next write shows again.
+	const [dismissed, setDismissed] = useState<TransactionState>();
+	// The text Max wrote; it follows Max while the user has not edited it.
+	const [filledMax, setFilledMax] = useState<string>();
+	const setAmountText = (text: string) => {
+		if (!pending) setDismissed(form.tx);
+		form.setAmountText(text);
+	};
+	const { amountText, setAmountText: setText } = form;
+	useEffect(() => {
+		if (filledMax === undefined || amountText !== filledMax) return;
+		if (maxText === filledMax) return;
+		setFilledMax(maxText);
+		setText(maxText);
+	}, [amountText, filledMax, maxText, setText]);
 
 	const onSubmit = (event: FormEvent) => {
 		event.preventDefault();
@@ -130,14 +148,17 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 						autoComplete="off"
 						placeholder="0.0"
 						value={form.amountText}
-						onChange={(event) => form.setAmountText(event.target.value)}
+						onChange={(event) => setAmountText(event.target.value)}
 						aria-describedby={gated || reason ? reasonId : undefined}
 						className="min-h-12 flex-1 rounded border border-border bg-transparent px-3"
 					/>
 					<button
 						type="button"
 						disabled={form.maxInstant === undefined}
-						onClick={() => form.setAmountText(formatUnits(max, asset.decimals))}
+						onClick={() => {
+							setFilledMax(maxText);
+							setAmountText(maxText);
+						}}
 						className="rounded border border-border px-3 disabled:opacity-50"
 					>
 						Max
@@ -222,7 +243,7 @@ function WithdrawFormView({ form }: { form: WithdrawForm }) {
 				</button>
 			)}
 
-			<TransactionFeedback state={form.tx} />
+			{form.tx !== dismissed && <TransactionFeedback state={form.tx} />}
 		</form>
 	);
 }

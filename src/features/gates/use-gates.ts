@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useReducer } from "react";
 import {
 	type Address,
 	getAddress,
@@ -24,7 +24,13 @@ import {
 	type ExternalStateStatus,
 	getExternalStateStatus,
 } from "./external-state";
-import { ACTION_SELECTORS, type Gates, getGates, PUBLIC_ROLE } from "./gates";
+import {
+	ACTION_SELECTORS,
+	type Gates,
+	getGates,
+	onUnlock,
+	PUBLIC_ROLE,
+} from "./gates";
 import {
 	EXTERNAL_STATE_PREHOOK_ADDRESSES,
 	PREHOOKS_READER_ADDRESSES,
@@ -84,6 +90,13 @@ export function useGates(): GatesData {
 		query: { enabled: accessManager !== undefined },
 	});
 	const depositRole = accessReads.data?.[0];
+	// The lock is judged with the clock below, so rerender when it ends.
+	const lockTime = accessReads.data?.[1];
+	const [, rerender] = useReducer((count: number) => count + 1, 0);
+	useEffect(
+		() => (lockTime === undefined ? undefined : onUnlock(lockTime, rerender)),
+		[lockTime],
+	);
 	const isPrivate = depositRole !== undefined && depositRole !== PUBLIC_ROLE;
 
 	// Round 3, private vaults only: does the account hold the deposit role.
@@ -133,7 +146,7 @@ export function useGates(): GatesData {
 	)
 		return { status: "loading" };
 
-	const [, lockTime, closed] = accessReads.data;
+	const [, accountLockTime, closed] = accessReads.data;
 	return {
 		status: "ready",
 		gates: getGates({
@@ -141,7 +154,7 @@ export function useGates(): GatesData {
 			depositRole,
 			// getGates ignores it on a public vault.
 			whitelisted: roleRead.data?.[0] ?? false,
-			lockTime,
+			lockTime: accountLockTime,
 			now: BigInt(Math.floor(Date.now() / 1000)),
 			closed,
 			prehooks,

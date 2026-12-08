@@ -134,6 +134,9 @@ export const EnterAmount: Story = {
 		await expect(
 			canvas.getByText("Enter an amount to withdraw."),
 		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Withdraw" }),
+		).toBeEnabled();
 		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
 		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 		await expect(formOf(args.data).withdraw).not.toHaveBeenCalled();
@@ -245,6 +248,9 @@ export const AboveBalance: Story = {
 		await expect(
 			canvas.getByText("The amount is above your current value."),
 		).toBeVisible();
+		await expect(
+			canvas.getByRole("button", { name: "Withdraw" }),
+		).toBeEnabled();
 		await userEvent.click(canvas.getByRole("button", { name: "Withdraw" }));
 		await expect(canvas.getByLabelText(/Amount/)).toHaveFocus();
 	},
@@ -387,10 +393,13 @@ export const Success: Story = {
 			tx: { status: "success", hash: HASH, safe: false },
 		}),
 	},
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		await expect(canvas.getByRole("status")).toHaveTextContent(
 			"Transaction confirmed.",
 		);
+		// A new amount hides the old result.
+		await userEvent.type(canvas.getByLabelText(/Amount/), "1");
+		await expect(canvas.queryByText("Transaction confirmed.")).toBeNull();
 	},
 };
 

@@ -42,11 +42,14 @@ export function useWithdrawData(): WithdrawData {
 	const amount = parsed === "invalid" ? undefined : parsed;
 
 	// The key names the chain, vault and account, so the scoped refetch after
-	// a withdraw reruns the search. Shares go in as text: query keys are JSON.
+	// a withdraw reruns the search, and the lock state, so the search reruns
+	// when the lock ends. Shares go in as text: query keys are JSON.
+	const locked =
+		gatesData.status === "ready" && gatesData.gates.redeem?.kind === "locked";
 	const maxInstant = useQuery({
 		queryKey: [
 			"max-instant-withdraw",
-			{ chainId, vault, account, shares: position?.shares.toString() },
+			{ chainId, vault, account, shares: position?.shares.toString(), locked },
 		],
 		queryFn: () => {
 			if (!client || !account || !position) throw new Error("Not ready");
@@ -69,7 +72,12 @@ export function useWithdrawData(): WithdrawData {
 					}),
 			});
 		},
-		enabled: client !== undefined && account !== undefined && !!position,
+		// Waits for the gates, so the lock state in the key is known.
+		enabled:
+			client !== undefined &&
+			account !== undefined &&
+			!!position &&
+			gatesData.status === "ready",
 		retry: false,
 	});
 

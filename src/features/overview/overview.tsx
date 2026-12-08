@@ -1,15 +1,38 @@
 import type { ReactNode } from "react";
 import { formatUnits } from "viem";
+import { GateNotice } from "../gates/gate-notice";
+import type { GateAction, GateReason, Gates } from "../gates/gates";
+import { useGates } from "../gates/use-gates";
 import { OverviewContext, useOverview } from "./overview-context";
 import { useOverviewData } from "./use-overview-data";
 
 /** The overview fed by live reads. Needs a VaultProvider above it. */
 export function Overview() {
+	// Same query keys as the withdraw section's useGates, so no new reads.
+	const gates = useGates();
 	return (
 		<OverviewContext value={useOverviewData()}>
-			<OverviewView />
+			<OverviewView
+				gates={gates.status === "ready" ? gates.gates : undefined}
+			/>
 		</OverviewContext>
 	);
+}
+
+/** Each distinct closed reason once, with the actions it blocks. Within one
+ *  vault and account a reason kind carries the same data on every action. */
+export function activeGates(gates: Gates) {
+	const groups: { reason: GateReason; actions: GateAction[] }[] = [];
+	for (const [action, reason] of Object.entries(gates) as [
+		GateAction,
+		GateReason | null,
+	][]) {
+		if (!reason) continue;
+		const group = groups.find((g) => g.reason.kind === reason.kind);
+		if (group) group.actions.push(action);
+		else groups.push({ reason, actions: [action] });
+	}
+	return groups;
 }
 
 // A fee rate is 1e18 for 100%, so 16 decimals give percent.
@@ -25,7 +48,9 @@ export const formatAmount = (value: bigint, decimals: number) =>
 		formatUnits(value, decimals) as Intl.StringNumericLiteral,
 	);
 
-export function OverviewView() {
+/** `gates` is undefined while they load or when their read fails; the deposit
+ *  and withdraw sections show that state. */
+export function OverviewView({ gates }: { gates?: Gates }) {
 	const data = useOverview();
 
 	if (data.status === "loading") {
@@ -75,9 +100,17 @@ export function OverviewView() {
 			</dl>
 			{o.cap && (
 				<div className="flex flex-col gap-1">
-					<label htmlFor="vault-capacity" className="text-sm text-text-muted">
-						Capacity used
-					</label>
+					<div className="flex justify-between text-sm text-text-muted">
+						<label htmlFor="vault-capacity">Capacity used</label>
+						<span className="tabular-nums">
+							{/* Supply in the asset at the share price. */}
+							{formatAmount(
+								(o.totalSupply * o.sharePrice) / 10n ** BigInt(o.shareDecimals),
+								o.assetDecimals,
+							)}{" "}
+							/ {amount(o.cap.assets)}
+						</span>
+					</div>
 					{/* Cap and supply are both in shares, so the ratio is exact. */}
 					<progress
 						id="vault-capacity"
@@ -85,6 +118,19 @@ export function OverviewView() {
 						value={Number(o.totalSupply)}
 						className="w-full accent-accent"
 					/>
+				</div>
+			)}
+			{gates && activeGates(gates).length > 0 && (
+				<div className="flex flex-col gap-2">
+					<h3 className="font-semibold">Gates</h3>
+					<ul className="flex flex-col gap-2">
+						{activeGates(gates).map(({ reason, actions }) => (
+							<li key={reason.kind}>
+								<span className="text-sm capitalize">{actions.join(", ")}</span>
+								<GateNotice reason={reason} />
+							</li>
+						))}
+					</ul>
 				</div>
 			)}
 		</section>
