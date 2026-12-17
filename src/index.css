@@ -2,36 +2,36 @@
 
 /* The one white-label theme. Rebrand by changing these values. */
 @theme {
-	--color-surface: #ffffff;
-	--color-surface-muted: #f4f4f5;
-	--color-text: #18181b;
-	--color-text-muted: #52525b;
-	--color-border: #e4e4e7;
-	--color-accent: #2563eb;
-	--color-accent-text: #ffffff;
-	--color-danger: #dc2626;
-	--color-success: #16a34a;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f4f5;
+  --color-text: #18181b;
+  --color-text-muted: #52525b;
+  --color-border: #e4e4e7;
+  --color-accent: #2563eb;
+  --color-accent-text: #ffffff;
+  --color-danger: #dc2626;
+  --color-success: #16a34a;
 }
 
 :root {
-	color-scheme: light dark;
+  color-scheme: light dark;
 }
 
 /* Dark values follow the system setting. */
 @media (prefers-color-scheme: dark) {
-	:root {
-		--color-surface: #18181b;
-		--color-surface-muted: #27272a;
-		--color-text: #fafafa;
-		--color-text-muted: #a1a1aa;
-		--color-border: #3f3f46;
-		--color-accent: #3b82f6;
-		--color-accent-text: #ffffff;
-		--color-danger: #f87171;
-		--color-success: #4ade80;
-	}
+  :root {
+    --color-surface: #18181b;
+    --color-surface-muted: #27272a;
+    --color-text: #fafafa;
+    --color-text-muted: #a1a1aa;
+    --color-border: #3f3f46;
+    --color-accent: #3b82f6;
+    --color-accent-text: #ffffff;
+    --color-danger: #f87171;
+    --color-success: #4ade80;
+  }
 }
 
 body {
-	@apply bg-surface text-text antialiased;
+  @apply bg-surface text-text antialiased;
 }

@@ -21,18 +21,6 @@ pnpm build
 
 `pnpm test` runs two Vitest projects: `unit` (pure logic, `src/**/*.test.ts`) and `storybook` (every story, in headless Chromium).
 
-## Agent mode
-
-`pnpm dev:agent` serves the real app with one module swapped: `vite.agent.config.ts` resolves `src/wagmi-config.ts` to `src/agent-mode/agent-wagmi-config.ts`, whose only connector is a private-key wallet, already connected. It is dev only: nothing in `src/features/` imports it, and `pnpm build` never includes it.
-
-```sh
-AGENT_SEND_CHAINS=8453 pnpm dev:agent --port 8090 --strictPort
-```
-
-- Set `STORYBOOK_TEST_PRIVATE_KEY` (`0x` + 64 hex) in `.env`. The limits `AGENT_SEND_CHAINS` (default `8453`), `AGENT_MAX_TXS` (`40`), `AGENT_MAX_TX_VALUE` (`0.01`) and `AGENT_MAX_RUN_VALUE` (`0.1`) are optional.
-- The console prints `[agent-mode] run <id> may send on chain(s) …` at boot. `window.__agent` then returns `{ address, chainId, balance, runId, limits, txs }`.
-- Sends and signatures beyond the limits throw an `[agent-mode]` refusal, and a refused send is logged in `txs` as `blocked`. Reads and chain switching are never limited. The budget survives a reload and resets when `pnpm dev:agent` restarts.
-
 ## Build the interface
 
 Follow this order. Each step names the feature folder to copy (D17: copy folders, no npm package). A folder's `README.md` lists its contract calls, states and the folders it needs. Copy those too.

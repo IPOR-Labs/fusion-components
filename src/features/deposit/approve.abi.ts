@@ -2,14 +2,14 @@
 // `erc20Abi` (which expects a bool) fails to decode its result. A standard
 // token's bool is ignored.
 export const approveAbi = [
-	{
-		type: "function",
-		name: "approve",
-		inputs: [
-			{ name: "spender", type: "address" },
-			{ name: "amount", type: "uint256" },
-		],
-		outputs: [],
-		stateMutability: "nonpayable",
-	},
+  {
+    type: 'function',
+    name: 'approve',
+    inputs: [
+      { name: 'spender', type: 'address' },
+      { name: 'amount', type: 'uint256' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
 ] as const;
