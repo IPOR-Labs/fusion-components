@@ -1,41 +1,39 @@
-import { resolve } from 'node:path'
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import checker from 'vite-plugin-checker';
+import path from 'node:path';
+import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { playwright } from '@vitest/browser-playwright';
+import { defineConfig } from 'vitest/config';
 
-// https://vite.dev/config/
-export default defineConfig(() => {
-  const outputFileName = process.env.VITE_OUTPUT_FILE_NAME || 'fusion-deposit-widget';
-  
-  return {
-    plugins: [
-      react(), 
-      tailwindcss(),
-      checker({
-        typescript: true,
-      }),
-    ],
-    test: {
-      environment: 'jsdom',
-      setupFiles: ['./setup-tests.ts'],
-    },
-    resolve: {
-      alias: {
-        "@": resolve(__dirname, "./src"),
-      },
-    },
-    root: '.',
-    build: {
-      cssCodeSplit: false,
-      rollupOptions: {
-        input: 'build.html',
-        output: {
-          inlineDynamicImports: true,
-          entryFileNames: `public/${outputFileName}.js`,
-          assetFileNames: `public/${outputFileName}[extname]`,
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['src/**/*.test.ts'],
         },
       },
-    },
-  }
-})
+      {
+        extends: true,
+        plugins: [
+          storybookTest({
+            configDir: path.join(import.meta.dirname, '.storybook'),
+          }),
+        ],
+        test: {
+          name: 'storybook',
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: 'chromium' }],
+          },
+        },
+      },
+    ],
+  },
+});
