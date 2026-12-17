@@ -23,7 +23,7 @@ pnpm build
 
 ## Build the interface
 
-Follow this order. Each step names the feature folder to copy (D17: copy folders, no npm package). A folder's `README.md` lists its contract calls, states and the folders it needs. Copy those too.
+Follow this order. Each step names the feature folder to copy (D17: copy folders, no npm package). A folder's `README.md` lists its contract calls, states and the folders it needs. Copy those too. The ABIs in `src/abi/` are `parseAbi` signatures of only the functions these folders call: add a signature for any other call.
 
 1. `vault-input`: read the vault address and chain from the URL. Every other feature reads them through `useVault()`.
 2. `wallet`, `transactions`, `errors`, `reads`: connect, write with simulation and feedback, map errors, batch and refetch reads.

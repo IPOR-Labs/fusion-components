@@ -1,4 +1,4 @@
-import type { Abi } from 'viem';
+import { parseAbi } from 'viem';
 
 /**
  * `ExternalStateExecutor` views used to read a market's report freshness and big-change state.
@@ -8,30 +8,8 @@ import type { Abi } from 'viem';
  * revert on it. The third value of `getBalanceFuseSnapshot()` is the big-change watermark on every
  * build (a confirm counter or a confirm timestamp).
  */
-export const externalStateExecutorAbi = [
-  {
-    type: 'function',
-    name: 'getOldestUpdateTimestamp',
-    inputs: [],
-    outputs: [{ name: 'oldest', type: 'uint256' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'stalenessMax',
-    inputs: [],
-    outputs: [{ name: 'value', type: 'uint256' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'getBalanceFuseSnapshot',
-    inputs: [],
-    outputs: [
-      { name: 'totalBalance', type: 'uint256' },
-      { name: 'bigChangeBps', type: 'uint256' },
-      { name: 'watermark', type: 'uint256' },
-    ],
-    stateMutability: 'view',
-  },
-] as const satisfies Abi;
+export const externalStateExecutorAbi = parseAbi([
+  'function getOldestUpdateTimestamp() view returns (uint256 oldest)',
+  'function stalenessMax() view returns (uint256 value)',
+  'function getBalanceFuseSnapshot() view returns (uint256 totalBalance, uint256 bigChangeBps, uint256 watermark)',
+]);
